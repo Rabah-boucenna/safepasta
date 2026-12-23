@@ -158,8 +158,104 @@ if ($Mode -eq 'image') {
 }
 
 # --- Tray app ---------------------------------------------------------------
-Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @'
-using System; using System.Runtime.InteropServices; using System.Windows.Forms;
+Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @'
+using System; using System.Collections.Generic; using System.Drawing; using System.Drawing.Drawing2D; using System.Drawing.Text; using System.Runtime.InteropServices; using System.Windows.Forms;
+// The card that slides in after each key press. It never takes the keyboard
+// away from the program you are working in.
+public class SafePastaCard : Form {
+  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern uint GetDpiForSystem();
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
+  public static void SharpText() { try { SetProcessDPIAware(); } catch (EntryPointNotFoundException) { } }
+  // Graphics.DpiX can be out of date here, so ask Windows (10 and later) first.
+  static float Scaling(Graphics g) { try { return GetDpiForSystem() / 96f; } catch (EntryPointNotFoundException) { return g.DpiX / 96f; } }
+  static readonly Color Tomato = Color.FromArgb(212, 42, 26), Pasta = Color.FromArgb(255, 197, 51), Ink = Color.FromArgb(43, 13, 18);
+  readonly Timer life = new Timer { Interval = 5000 };
+  string title = "", detail = ""; string[] chips = new string[0]; Image picture; bool bad, undo, hot; Rectangle undoBox, pictureBox; float dpi = 1;
+  public event Action Undo;
+  protected override bool ShowWithoutActivation { get { return true; } }
+  protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000000 | 0x80 | 0x8; p.ClassStyle |= 0x20000; return p; } }
+  public SafePastaCard() {
+    FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; DoubleBuffered = true; Text = "SafePasta";
+    life.Tick += delegate { if (!Bounds.Contains(Cursor.Position)) Dismiss(); };
+  }
+  void Dismiss() { life.Stop(); Hide(); if (picture != null) { picture.Dispose(); picture = null; } }
+  Font F(string name, float px, FontStyle s) { return new Font(name, px * dpi, s, GraphicsUnit.Pixel); }
+  int S(float v) { return (int)Math.Round(v * dpi); }
+  void Fill(string title, string detail, string[] chips, Image shot, bool bad, bool undo) {
+    if (picture != null) picture.Dispose();
+    this.title = title; this.detail = detail; this.chips = chips; this.bad = bad; this.undo = undo; hot = false;
+    picture = shot == null ? null : new Bitmap(shot);
+    if (!IsHandleCreated) CreateHandle();
+    using (var g = CreateGraphics()) { dpi = Scaling(g); Size = new Size(S(380), Arrange(g, false)); }
+  }
+  // The card as a picture, for the demo.
+  public Bitmap Draw(string title, string detail, string[] chips, Image shot, bool bad, bool undo) {
+    Fill(title, detail, chips, shot, bad, undo);
+    var b = new Bitmap(Width, Height); using (var g = Graphics.FromImage(b)) OnPaint(new PaintEventArgs(g, new Rectangle(0, 0, Width, Height))); return b;
+  }
+  public void Pop(string title, string detail, string[] chips, Image shot, bool bad, bool undo) {
+    Fill(title, detail, chips, shot, bad, undo);
+    using (var p = Round(new Rectangle(0, 0, Width, Height), S(18))) { var old = Region; Region = new Region(p); if (old != null) old.Dispose(); }
+    var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+    // Topmost, without activating.
+    SetWindowPos(Handle, new IntPtr(-1), area.Right - Width - S(20), area.Bottom - Height - S(20), Width, Height, 0x0010);
+    if (!Visible) Show(); Invalidate(); life.Stop(); life.Interval = bad ? 9000 : 5000; life.Start();
+  }
+  static GraphicsPath Round(Rectangle r, int d) {
+    var p = new GraphicsPath(); d = Math.Min(d, Math.Min(r.Width, r.Height)); if (d < 1) d = 1;
+    p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p;
+  }
+  // Measures, and paints when asked. Returns the height it needs.
+  int Arrange(Graphics g, bool paint) {
+    int left = S(82), right = S(380) - S(20), y = S(18);
+    using (var head = F("Segoe UI Black", 19, FontStyle.Regular)) using (var body = F("Segoe UI", 14, FontStyle.Regular)) using (var strong = F("Segoe UI Semibold", 13.5f, FontStyle.Regular)) using (var white = new SolidBrush(Color.White)) using (var yellow = new SolidBrush(Pasta)) using (var ink = new SolidBrush(Ink)) {
+      var t = g.MeasureString(title, head, right - left);
+      if (paint) g.DrawString(title, head, white, new RectangleF(left, y, right - left, t.Height + 2));
+      y += (int)Math.Ceiling(t.Height) + S(4);
+      if (chips.Length > 0) {
+        int x = left, h = S(26); y += S(4);
+        foreach (var c in chips) {
+          int w = (int)Math.Ceiling(g.MeasureString(c, strong).Width) + S(14);
+          if (x + w > right && x > left) { x = left; y += h + S(6); }
+          if (paint) { using (var p = Round(new Rectangle(x, y, w, h), S(12))) g.FillPath(ink, p); g.DrawString(c, strong, yellow, x + S(7), y + S(4)); }
+          x += w + S(6);
+        }
+        y += h + S(8);
+      }
+      if (picture != null) {
+        int w = right - left, h = Math.Min(S(150), Math.Max(S(24), (int)((long)w * picture.Height / Math.Max(1, picture.Width)))); w = Math.Min(w, Math.Max(S(24), (int)((long)h * picture.Width / Math.Max(1, picture.Height))));
+        pictureBox = new Rectangle(left, y + S(4), w, h);
+        if (paint) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(picture, pictureBox); }
+        y += h + S(12);
+      }
+      if (detail.Length > 0) {
+        var d = g.MeasureString(detail, body, right - left);
+        if (paint) g.DrawString(detail, body, white, new RectangleF(left, y, right - left, d.Height + 2));
+        y += (int)Math.Ceiling(d.Height) + S(4);
+      }
+      if (undo) {
+        int w = (int)Math.Ceiling(g.MeasureString("Undo", strong).Width) + S(28);
+        undoBox = new Rectangle(left, y + S(6), w, S(34));
+        if (paint) { using (var p = Round(undoBox, S(14))) using (var b = new SolidBrush(hot ? Color.White : Pasta)) g.FillPath(b, p); g.DrawString("Undo", strong, ink, undoBox.X + S(14), undoBox.Y + S(7)); }
+        y += S(44);
+      } else undoBox = Rectangle.Empty;
+    }
+    return Math.Max(y + S(16), S(92));
+  }
+  protected override void OnPaint(PaintEventArgs e) {
+    var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+    g.Clear(bad ? Ink : Tomato);
+    // The mark: a yellow plate with a black bar, or an exclamation mark.
+    int x = S(20), y = S(20), d = S(44);
+    using (var a = new SolidBrush(bad ? Tomato : Pasta)) g.FillEllipse(a, x, y, d, d);
+    if (bad) { g.FillRectangle(Brushes.White, x + S(20), y + S(9), S(5), S(16)); g.FillEllipse(Brushes.White, x + S(19), y + S(29), S(7), S(7)); }
+    else using (var b = new SolidBrush(Ink)) g.FillRectangle(b, x + S(4), y + S(16), d - S(8), S(12));
+    Arrange(g, true);
+  }
+  protected override void OnMouseMove(MouseEventArgs e) { bool h = undoBox.Contains(e.Location); Cursor = h ? Cursors.Hand : Cursors.Default; if (h != hot) { hot = h; Invalidate(undoBox); } base.OnMouseMove(e); }
+  protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); bool u = undoBox.Contains(e.Location); Dismiss(); if (u && Undo != null) Undo(); }
+}
 public class SafePastaKeys : NativeWindow {
   [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
   public event Action<int> Pressed;
@@ -187,7 +283,20 @@ $asked = "$CloakKey,$RestoreKey"
 $CloakKey = Register-Key 1 $CloakKey 'HJKP'
 $RestoreKey = Register-Key 2 $RestoreKey 'YBGO'
 $icon.Text = "SafePasta: Ctrl+Alt+$CloakKey hides, Ctrl+Alt+$RestoreKey restores"
-function Show-Note([string]$Text, [string]$Kind = 'Info') { $icon.ShowBalloonTip(3000, 'SafePasta', $Text, $Kind) }
+[SafePastaCard]::SharpText()
+$card = New-Object SafePastaCard
+function Show-Card([string]$Title, [string]$Detail = '', [string[]]$Chips = @(), $Picture = $null, [switch]$Bad, [switch]$Undo) {
+  $card.Pop($Title, $Detail, $Chips, $Picture, [bool]$Bad, [bool]$Undo)
+}
+# What the clipboard held before the last change, so Undo can put it back.
+$script:before = $null
+$card.add_Undo({
+  Invoke-Safely {
+    if ($script:before -is [string]) { Set-Text $script:before $true }
+    elseif ($script:before) { [Windows.Forms.Clipboard]::SetDataObject($script:before, $true, 10, 50) }
+    Show-Card 'Undone' 'Your clipboard is back to what you copied.'
+  }
+})
 
 function Set-Text([string]$Text, [bool]$Private) {
   $data = New-Object Windows.Forms.DataObject
@@ -198,29 +307,39 @@ function Set-Text([string]$Text, [bool]$Private) {
 }
 function Invoke-Cloak {
   if ([Windows.Forms.Clipboard]::ContainsText()) {
-    $reply = Send-Request @('cloak', (ConvertTo-B64 ([Windows.Forms.Clipboard]::GetText())))
-    if ($reply[0] -eq 'ok') { Set-Text (ConvertFrom-B64 $reply[1]) $false }
-    Show-Note (ConvertFrom-B64 $reply[2])
+    $text = [Windows.Forms.Clipboard]::GetText()
+    $reply = Send-Request @('cloak', (ConvertTo-B64 $text))
+    if ($reply[0] -eq 'ok') {
+      Set-Text (ConvertFrom-B64 $reply[1]) $false
+      $script:before = $text
+      Show-Card 'Safe to paste' '' (ConvertFrom-B64 $reply[2]).Split("`n") -Undo
+    } else { Show-Card 'Nothing to hide' 'I found nothing sensitive. Give it a quick look anyway.' }
   } elseif ([Windows.Forms.Clipboard]::ContainsImage()) {
     $image = [Windows.Forms.Clipboard]::GetImage()
     $r = Protect-Image $image
     if ($r.Count) {
       [Windows.Forms.Clipboard]::SetDataObject($r.Image, $true, 10, 50)
-      Show-Note "Covered $($r.Count) places in your screenshot. Give it a quick look before you send it."
-    } else { Show-Note 'Found nothing to cover in this screenshot. Give it a quick look anyway.' }
-    $image.Dispose(); $r.Image.Dispose()
-  } else { Show-Note 'Copy some text or a screenshot first.' }
+      if ($script:before -is [IDisposable]) { $script:before.Dispose() }
+      $script:before = $image
+      Show-Card 'Screenshot covered' 'Give it a quick look before you send it.' @() $r.Image -Undo
+    } else { Show-Card 'Nothing to cover' 'I found nothing sensitive in this screenshot. Give it a quick look anyway.'; $image.Dispose() }
+    $r.Image.Dispose()
+  } else { Show-Card 'Nothing copied yet' "Copy some text or a screenshot, then press Ctrl+Alt+$CloakKey." }
 }
 function Invoke-Restore {
-  if (-not [Windows.Forms.Clipboard]::ContainsText()) { Show-Note 'Copy the answer first.'; return }
-  $reply = Send-Request @('restore', (ConvertTo-B64 ([Windows.Forms.Clipboard]::GetText())))
-  if ($reply[0] -eq 'ok') { Set-Text (ConvertFrom-B64 $reply[1]) $true }
-  Show-Note (ConvertFrom-B64 $reply[2])
+  if (-not [Windows.Forms.Clipboard]::ContainsText()) { Show-Card 'Nothing copied yet' "Copy the AI's answer first."; return }
+  $text = [Windows.Forms.Clipboard]::GetText()
+  $reply = Send-Request @('restore', (ConvertTo-B64 $text))
+  if ($reply[0] -eq 'ok') {
+    Set-Text (ConvertFrom-B64 $reply[1]) $true
+    $script:before = $text
+    Show-Card 'Real values are back' (ConvertFrom-B64 $reply[2]) -Undo
+  } else { Show-Card 'Nothing to restore' "I don't know any placeholders in this text." }
 }
 function Invoke-Safely([scriptblock]$Action) {
   try { & $Action } catch {
     # Say so loudly: the user must not believe a failed cloak worked.
-    Show-Note "NOT hidden. $($_.Exception.Message)" 'Error'
+    Show-Card 'That did not work' "Your clipboard was not changed. $($_.Exception.Message)" -Bad
     [Console]::Error.WriteLine($_.Exception.Message)
   }
 }
@@ -229,7 +348,7 @@ $keys.add_Pressed({ param($id) if ($id -eq 1) { Invoke-Safely { Invoke-Cloak } }
 $menu = New-Object Windows.Forms.ContextMenuStrip
 $null = $menu.Items.Add("Hide secrets on clipboard`tCtrl+Alt+$CloakKey", $null, { Invoke-Safely { Invoke-Cloak } })
 $null = $menu.Items.Add("Restore real values`tCtrl+Alt+$RestoreKey", $null, { Invoke-Safely { Invoke-Restore } })
-$null = $menu.Items.Add('Forget remembered values', $null, { $null = Send-Request @('forget'); Show-Note 'Forgotten.' })
+$null = $menu.Items.Add('Forget remembered values', $null, { $null = Send-Request @('forget'); $script:before = $null; Show-Card 'Forgotten' 'SafePasta no longer remembers any values.' })
 $null = $menu.Items.Add('Quit', $null, { [Windows.Forms.Application]::Exit() })
 $icon.ContextMenuStrip = $menu
 $timer = New-Object Windows.Forms.Timer
@@ -237,7 +356,8 @@ $timer.Interval = 3000
 $timer.add_Tick({ if ($ParentId -and -not (Get-Process -Id $ParentId -ErrorAction SilentlyContinue)) { [Windows.Forms.Application]::Exit() } })
 $timer.Start()
 $icon.Visible = $true
-if ("$CloakKey,$RestoreKey" -ne $asked) { Show-Note "Another app uses the usual keys, so: Ctrl+Alt+$CloakKey hides, Ctrl+Alt+$RestoreKey restores." }
+$names = foreach ($k in $CloakKey, $RestoreKey) { if ($k) { "Ctrl+Alt+$k" } else { 'The tray icon' } }
+Show-Card 'SafePasta is ready' "$($names[0]) hides what you copied.`n$($names[1]) puts the real values back."
 [Console]::Out.WriteLine("ready`t$CloakKey`t$RestoreKey"); [Console]::Out.Flush()
 [Windows.Forms.Application]::Run()
 $icon.Visible = $false; $icon.Dispose()

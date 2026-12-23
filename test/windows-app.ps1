@@ -48,7 +48,11 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace T -Name Win -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
 [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+public struct RECT { public int L, T, R, B; }
 '@
+$null = [T.Win]::SetProcessDPIAware()
 $clip = [Windows.Forms.Clipboard]
 function Wait-Until([scriptblock]$Test, [string]$What, [int]$Ms = 15000) {
   $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -77,19 +81,36 @@ function Send-Hotkey([int]$Id) { $null = [T.Win]::PostMessage($script:h, 0x0312,
 $original = "Sara sara@acme.io " + [char]0x0633 + [char]0x0627 + " " + [char]::ConvertFromUtf32(0x1F35D) + "`r`npassword: hunter2"
 $clip::SetText($original); Send-Hotkey 1
 Wait-Until { $clip::GetText() -like 'Sara `[EMAIL_1`]*password: `[PASSWORD_1`]' } 'text is hidden'
+function Push-Undo {
+  Start-Sleep -Milliseconds 250
+  $w = [T.Win]::FindWindow([NullString]::Value, 'SafePasta')
+  if ($w -eq [IntPtr]::Zero) { throw 'the card did not appear' }
+  $r = New-Object T.Win+RECT; $null = [T.Win]::GetWindowRect($w, [ref]$r)
+  $scale = ($r.R - $r.L) / 380
+  # Undo sits at the bottom left of the text column.
+  $at = [IntPtr](([int]($r.B - $r.T - 37 * $scale) -shl 16) -bor [int](100 * $scale))
+  foreach ($m in 0x200, 0x201, 0x202) { $null = [T.Win]::PostMessage($w, $m, [IntPtr]::Zero, $at) }
+}
+Push-Undo
+Wait-Until { $clip::GetText() -ceq $original } 'Undo brings the original text back'
+Send-Hotkey 1
+Wait-Until { $clip::GetText() -like '*`[PASSWORD_1`]' } 'text is hidden again'
 Send-Hotkey 2
 Wait-Until { $clip::GetText() -ceq $original } 'text is restored exactly'
 if (-not $clip::ContainsData('ExcludeClipboardContentFromMonitorProcessing')) { throw 'restored text is not marked private' }
 Write-Log 'ok restored text is kept out of clipboard history'
 
 $b = New-Object Drawing.Bitmap 700, 120; $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::White)
-$font = New-Object Drawing.Font 'Consolas', 14
+# Pixels, not points, so the sample looks the same at every screen scaling.
+$font = New-Object Drawing.Font 'Consolas', 19, ([Drawing.FontStyle]::Regular), ([Drawing.GraphicsUnit]::Pixel)
 $g.DrawString('password: Tr0ub4dor-99', $font, [Drawing.Brushes]::Black, 20, 15)
 $g.DrawString('Hello world this stays', $font, [Drawing.Brushes]::Black, 20, 65); $g.Dispose()
 $clip::SetImage($b); Send-Hotkey 1
 # The value sits near x=180, y=28; the second line must stay as it was.
 Wait-Until { $i = [Drawing.Bitmap]$clip::GetImage(); (0..9 | Where-Object { $i.GetPixel(150 + 10 * $_, 28).GetBrightness() -lt 0.05 }).Count -eq 10 } 'screenshot is covered'
 $i = [Drawing.Bitmap]$clip::GetImage()
+Push-Undo
+Wait-Until { ([Drawing.Bitmap]$clip::GetImage()).GetPixel(150, 40).GetBrightness() -gt 0.9 } 'Undo brings the original screenshot back'
 for ($x = 0; $x -lt 700; $x += 3) { for ($y = 62; $y -lt 118; $y += 3) { if ($i.GetPixel($x, $y).ToArgb() -ne $b.GetPixel($x, $y).ToArgb()) { throw "changed a harmless line at $x,$y" } } }
 Write-Log 'ok harmless line is untouched'
 $app.Kill()

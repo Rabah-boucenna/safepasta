@@ -17,14 +17,14 @@ export function answer(line, state, options) {
   if (op === 'cloak') {
     const r = cloak(dec(payload), state.vault, options);
     return r.findings.length
-      ? `ok\t${enc(r.text)}\t${enc(`Hidden: ${summarize(r.findings)}. Safe to paste.`)}`
-      : `none\t\t${enc('Nothing sensitive found. Give it a quick look anyway.')}`;
+      ? `ok\t${enc(r.text)}\t${enc(summarize(r.findings).split(', ').join('\n'))}`
+      : 'none';
   }
   if (op === 'restore') {
     const r = restore(dec(payload), state.vault);
     return r.count
-      ? `ok\t${enc(r.text)}\t${enc(`Restored ${r.count} value${r.count > 1 ? 's' : ''}.`)}`
-      : `none\t\t${enc('No known placeholders here.')}`;
+      ? `ok\t${enc(r.text)}\t${enc(`${r.count} value${r.count > 1 ? 's' : ''} restored in the text you copied.`)}`
+      : 'none';
   }
   if (op === 'cover') {
     // The picture is read several times at different sizes; "pass" keeps them apart.
