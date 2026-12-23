@@ -1,7 +1,5 @@
 // Checks that separate real values from lookalikes (checksums, ranges, context).
 
-import { isInert } from './detectors.js';
-
 const digits = (s) => s.replace(/\D/g, '');
 
 export function luhn(v) {
@@ -108,4 +106,11 @@ export function looksLikeSecret(v, name, bare) {
     if (!isPassword && /^[A-Za-z]+(?:[-_ .:/][A-Za-z]+)*$/.test(s) && s.length < 24) return false;
   }
   return isPassword || s.length >= 8;
+}
+
+/** Text that is clearly a stand-in rather than a real value. */
+export function isInert(v) {
+  return /^\[?[A-Z][A-Z_]*_\d+\]?$/.test(v)
+    || /^(?:\$\{?[\w.:-]+\}?|\$\(.*|%\w+%|\{\{.*|<.*|\*+|\.{3,}|x{3,}|#+|-+)$/i.test(v)
+    || /^(?:null|none|nil|undefined|true|false|string|str|int|number|boolean|bool|required|optional|any|unknown|changeme|password|passwd|secret|token|pass|pwd|example|redacted|hidden|empty|todo)$/i.test(v);
 }

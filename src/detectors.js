@@ -11,7 +11,7 @@
 // Keep every quantifier bounded or unambiguous: rules run on untrusted text.
 
 import {
-  card, iban, ipv4, ipv6, isPasswordLabel, looksLikeSecret, phone, dni, cpf, nir,
+  card, iban, ipv4, ipv6, isInert, isPasswordLabel, looksLikeSecret, phone, dni, cpf, nir,
 } from './validators.js';
 
 const B = '(?<![A-Za-z0-9_])'; // not glued to a preceding identifier
@@ -141,10 +141,3 @@ export const personalRules = [
   { type: 'NATIONAL_ID', re: /(?<!\w)[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z] ?\d{2} ?\d{2} ?\d{2} ?[A-D](?!\w)/g, priority: 63 },
   { type: 'NATIONAL_ID', re: /(?<!\w)[A-Z]{6}\d{2}[A-EHLMPRST]\d{2}[A-Z]\d{3}[A-Z](?!\w)/g, priority: 63 },
 ];
-
-/** Text that is clearly a stand-in rather than a real value. */
-export function isInert(v) {
-  return /^\[?[A-Z][A-Z_]*_\d+\]?$/.test(v)
-    || /^(?:\$\{?[\w.:-]+\}?|\$\(.*|%\w+%|\{\{.*|<.*|\*+|\.{3,}|x{3,}|#+|-+)$/i.test(v)
-    || /^(?:null|none|nil|undefined|true|false|string|str|int|number|boolean|bool|required|optional|any|unknown|changeme|password|passwd|secret|token|pass|pwd|example|redacted|hidden|empty|todo)$/i.test(v);
-}
