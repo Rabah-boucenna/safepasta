@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.3.1
+
+- Hides Algerian national ID numbers next to a label. Thanks to [@maxlongartist](https://github.com/maxlongartist).
+
+## 0.3.0
+
+- First version: copy code, files and terminal output for AI without secrets, paste answers back with the real values, and check a file for secrets.
