@@ -6,7 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp()
 ENV = {**os.environ, "SAFEPASTA_HOME": TMP}
 W, H = 960, 560
-RED, WHEAT, INK, PANEL, BAR = "#d42a1a", "#ffc533", "#2b0d12", "#ffffff", "#2b0d12"
+GROUND, WHEAT, INK, PANEL, BAR = "#efe9e6", "#ffc533", "#1f1516", "#ffffff", "#1f1516"
 F = r"C:\Windows\Fonts\\"
 mono = ImageFont.truetype(F + "consola.ttf", 21)
 bold = ImageFont.truetype(F + "seguibl.ttf", 40)
@@ -16,9 +16,9 @@ def tool(*args, text=None):
     return r.stdout.decode()
 
 def base(title):
-    im = Image.new("RGB", (W, H), RED)
+    im = Image.new("RGB", (W, H), GROUND)
     d = ImageDraw.Draw(im)
-    d.text((40, 24), title, font=bold, fill="white")
+    d.text((40, 24), title, font=bold, fill=INK)
     d.rounded_rectangle((40, 98, W - 40, H - 36), 20, fill=PANEL)
     return im, d
 
