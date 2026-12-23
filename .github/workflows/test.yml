@@ -32,9 +32,9 @@ jobs:
           node-version: 24
       - run: npm run build:extension
       - run: npm install --no-save @vscode/test-electron@2
-      - run: node extension/test/run.mjs
+      - run: node extension/in-vscode/run.mjs
         if: runner.os == 'Windows'
-      - run: xvfb-run -a node extension/test/run.mjs
+      - run: xvfb-run -a node extension/in-vscode/run.mjs
         if: runner.os == 'Linux'
 
   package: # SafePasta.exe and the VS Code extension file

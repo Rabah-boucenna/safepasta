@@ -1,5 +1,5 @@
 // Runs the packed extension against a small stand-in for VS Code. The real
-// VS Code is driven by extension/test/run.mjs.
+// VS Code is driven by extension/in-vscode/run.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
