@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- connect-src 'none': the browser itself blocks this page from sending anything. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>SafePasta</title>
+<meta name="description" content="Hides passwords, keys and personal data before you paste into AI, then puts them back in the answer. Runs in your browser and sends nothing.">
+<meta name="theme-color" content="#d42a1a">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23ffc533'/><path d='M3 12h26v8H3z' fill='%232b0d12'/></svg>">
+<style>
+:root {
+  color-scheme: light dark;
+  --tomato: light-dark(#d42a1a, #a81c10); --deep: light-dark(#a81c10, #7c130a); --pasta: #ffc533; --ink: #2b0d12;
+  --sheet: light-dark(#fff, #2b0d12); --text: light-dark(#2b0d12, #ffeee6); --quiet: light-dark(#7a5a58, #cfa9a2); --rule: light-dark(#ecd9d4, #5a2a2e);
+  --chip: light-dark(#2b0d12, #ffc533); --chip-ink: light-dark(#ffc533, #2b0d12);
+  --round: ui-rounded, "Arial Rounded MT Bold", "Nunito", "Segoe UI Black", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--tomato); color: var(--text); font: 17px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; overflow-x: clip; }
+.band { padding-inline: max(16px, 5vw, calc((100vw - 1240px) / 2)); }
+h1, h2, h3 { font-family: var(--round); font-weight: 900; line-height: 1.05; margin: 0; text-wrap: balance; letter-spacing: -.01em; }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--pasta); outline-offset: 3px; }
+
+.top { color: #fff; position: relative; padding-block: 18px 30px; }
+nav { display: flex; gap: 22px; align-items: center; position: relative; z-index: 2; }
+nav a { min-height: 44px; display: inline-flex; align-items: center; gap: 10px; font-weight: 600; }
+nav a:first-child { font: 900 1.25rem var(--round); text-decoration: none; }
+.hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); min-height: 348px; align-items: center; }
+.hero > div { position: relative; z-index: 2; }
+h1 { font-size: clamp(2.5rem, 6.4vw, 4.6rem); }
+.hero p { max-width: 38ch; font-size: 1.12rem; margin: 22px 0 0; }
+#plate { position: absolute; z-index: 1; width: clamp(420px, 52vw, 700px); right: max(-70px, calc((100vw - 1400px) / 2)); top: 50%; translate: 0 -45%; }
+#nest { transform-origin: 300px 300px; transition: rotate .7s cubic-bezier(.3, 1.6, .5, 1); }
+.ball { animation: drop .45s cubic-bezier(.3, 1.5, .6, 1) backwards; }
+@keyframes drop { from { translate: 0 -160px; opacity: 0; } }
+
+.tool { padding-bottom: 56px; position: relative; z-index: 3; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: #fff; margin-bottom: 12px; }
+.sheets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.sheet { background: var(--sheet); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; box-shadow: 0 5px 0 var(--deep); }
+.sheet h2 { font-size: 1.25rem; margin-bottom: 10px; }
+textarea, .out { font: 15px/1.75 Consolas, "Cascadia Mono", Menlo, monospace; color: var(--text); background: none; border: 0; padding: 0; width: 100%; height: 290px; overflow: auto; resize: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+textarea { outline: 0; }
+.sheet:focus-within { outline: 3px solid var(--pasta); }
+.answer textarea, .answer .out { height: 128px; }
+.foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-top: 1px solid var(--rule); padding-top: 14px; margin-top: 12px; min-height: 59px; }
+.foot p { margin: 0; color: var(--quiet); font-size: .95rem; flex: 1 1 150px; }
+.chip { background: var(--chip); color: var(--chip-ink); border-radius: 7px; padding: 2px 7px; cursor: pointer; animation: pop .25s ease-out; }
+.chip:hover { text-decoration: line-through; }
+.real { background: var(--pasta); color: var(--ink); border-radius: 7px; padding: 2px 6px; }
+@keyframes pop { from { scale: .6; } }
+button, .go { font: 700 1rem/1 "Segoe UI", system-ui, sans-serif; min-height: 44px; border: 0; border-radius: 12px; padding: 0 18px; cursor: pointer; background: var(--pasta); color: var(--ink); display: inline-flex; align-items: center; text-decoration: none; }
+button:hover, .go:hover { filter: brightness(1.07); }
+button:active { translate: 0 1px; }
+.bar button { background: var(--deep); color: #fff; font-weight: 600; }
+.bar button[aria-pressed=true] { background: #fff; color: #2b0d12; }
+.line { background: none; color: var(--text); border: 1.5px solid var(--rule); }
+[hidden] { display: none !important; }
+.list { display: flex; flex-wrap: wrap; gap: 6px; }
+.list button { background: none; border: 1.5px solid var(--rule); color: var(--text); font-weight: 600; font-size: .9rem; padding: 0 12px; }
+.list button::after { content: "\00d7"; margin-left: 8px; font-size: 1.2em; }
+
+.shots { background: var(--pasta); color: var(--ink); padding-block: clamp(40px, 6vw, 76px); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: clamp(24px, 4vw, 56px); align-items: center; }
+.shots h2, .dark h2 { font-size: clamp(1.9rem, 4vw, 3rem); }
+.split p { max-width: 46ch; }
+.compare { position: relative; border-radius: 16px; overflow: hidden; background: #1e1e1e; box-shadow: 0 6px 0 #d99a00; }
+.compare img { display: block; width: 100%; }
+.compare img + img { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--at, 28%)); }
+.compare i { position: absolute; inset: 0 auto 0 var(--at, 28%); width: 4px; margin-left: -2px; background: var(--pasta); }
+.compare i::after { content: ""; position: absolute; top: 50%; left: 50%; width: 40px; height: 40px; translate: -50% -50%; border-radius: 50%; background: var(--pasta); border: 5px solid #1e1e1e; }
+.compare input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.compare:focus-within { outline: 4px solid var(--ink); }
+
+.dark { background: #2b0d12; color: #ffeee6; padding-block: clamp(40px, 6vw, 76px) 34px; }
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 32px; }
+.cols h3 { font-size: 1.2rem; color: var(--pasta); margin-bottom: 8px; }
+.cols p { margin: 0; }
+.cmd { display: flex; gap: 12px; align-items: center; background: #160507; border-radius: 14px; padding: 12px 12px 12px 20px; margin-top: 26px; max-width: 780px; }
+.cmd code { flex: 1; font: 15px/1.7 Consolas, "Cascadia Mono", Menlo, monospace; overflow-wrap: anywhere; }
+kbd { font: 600 .9em "Segoe UI", system-ui, sans-serif; background: var(--ink); color: var(--pasta); border-radius: 6px; padding: 3px 8px; white-space: nowrap; }
+footer { border-top: 1px solid #5a2a2e; margin-top: 48px; padding-top: 18px; display: flex; flex-wrap: wrap; gap: 8px 28px; }
+footer a { min-height: 44px; display: inline-flex; align-items: center; }
+
+@media (max-width: 820px) {
+  .sheets, .split { grid-template-columns: minmax(0, 1fr); }
+  .cols { grid-template-columns: minmax(0, 1fr); }
+  textarea, .out { height: 236px; }
+}
+@media (max-width: 620px) {
+  .top { overflow: hidden; }
+  nav { justify-content: space-between; }
+  .hero { grid-template-columns: minmax(0, 1fr); align-items: start; padding: 14px 0 236px; }
+  #plate { width: 460px; right: auto; left: 50%; top: auto; bottom: -210px; translate: -50% 0; }
+}
+@media (prefers-reduced-motion: reduce) { *, .ball, .chip { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="top band">
+  <nav aria-label="Main"><a href="#tool"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#ffc533"/><path d="M3 12h26v8H3z" fill="#2b0d12"/></svg>SafePasta</a>
+    <a href="https://github.com/Rabah-boucenna/safepasta">Code on GitHub</a></nav>
+  <div class="hero"><div>
+    <h1>Don't spill your secrets</h1>
+    <p>SafePasta hides passwords, keys and personal data before you paste into AI, then puts them back in the answer.</p>
+  </div></div>
+  <svg id="plate" viewBox="0 0 600 600" role="img" aria-label="A plate of spaghetti with one meatball for each hidden secret"></svg>
+</header>
+
+<main>
+<section class="tool band" id="tool" aria-label="Hide and restore">
+  <div class="bar" id="samples"><span>Try a sample:</span></div>
+  <div class="sheets">
+    <div class="sheet"><h2><label for="in">Your text</label></h2>
+      <textarea id="in" spellcheck="false" dir="auto" placeholder="Paste an error, an email, a config file…"></textarea>
+      <div class="foot"><button id="hide" class="line" hidden></button><div class="list" id="words"></div><p id="tip">Select any text to hide it too, such as a name.</p><button id="reset" class="line">Start over</button></div></div>
+    <div class="sheet"><h2 id="outl">Safe to paste</h2>
+      <div class="out" id="out" dir="auto" role="region" aria-labelledby="outl" tabindex="0"></div>
+      <div class="foot"><button id="copy">Copy safe text</button><div class="list" id="shown"></div><p id="status" role="status"></p></div></div>
+    <div class="sheet answer"><h2><label for="ans">The AI's answer</label></h2>
+      <textarea id="ans" spellcheck="false" dir="auto" placeholder="Paste the answer here"></textarea></div>
+    <div class="sheet answer"><h2 id="resl">With your real values</h2>
+      <div class="out" id="res" dir="auto" role="region" aria-labelledby="resl" tabindex="0"></div>
+      <div class="foot"><button id="copy2">Copy answer</button><p id="status2" role="status"></p></div></div>
+  </div>
+</section>
+
+<section class="shots band"><div class="split">
+  <div><h2>Screenshots too</h2>
+    <p>The Windows app reads the picture on your PC and paints solid bars over secrets. If it can't read something, it covers it.</p>
+    <p>Copy text or a screenshot anywhere, press <kbd>Ctrl+Alt+M</kbd>, and paste. <kbd>Ctrl+Alt+U</kbd> puts the real values back.</p></div>
+  <div class="compare" id="compare"><img alt="A terminal showing an API key, an email and a password" src="data:image/png;base64,{{BEFORE}}"><img alt="The same terminal with the secrets covered" src="data:image/png;base64,{{AFTER}}"><i></i>
+    <input id="slide" type="range" min="0" max="100" value="28" aria-label="Compare before and after"></div>
+</div></section>
+
+<section class="dark band">
+  <h2>Get the app</h2>
+  <div class="cmd"><code id="cmd">npm install -g github:Rabah-boucenna/safepasta</code><button id="copycmd">Copy</button></div>
+  <p>Then run <code>safepasta start</code>. You need Node.js 20 or newer and Git. On macOS and Linux, use the commands <code>safepasta</code> and <code>safepasta back</code>.</p>
+  <div class="cols">
+    <div><h3>What it hides</h3><p>Keys from more than 25 services, passwords, private keys, emails, phone and card numbers, bank accounts, IP addresses and ID numbers from six countries.</p></div>
+    <div><h3>What it misses</h3><p>Names, street addresses and secrets with no clue around them. Select those yourself, and read the safe text before you send it.</p></div>
+    <div><h3>Where your data goes</h3><p>Nowhere. This page is blocked from making requests, and it still works with your internet turned off.</p></div>
+  </div>
+  <footer><a href="https://github.com/Rabah-boucenna/safepasta">Source code</a><a href="https://github.com/Rabah-boucenna/safepasta/issues">Report a miss</a><a href="https://github.com/Rabah-boucenna/safepasta/blob/main/CONTRIBUTING.md">Add a rule for your country</a></footer>
+</section>
+</main>
+<script>
+/*ENGINE*/
+</script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+
+// ---- The plate -----------------------------------------------------------
+const NS = 'http://www.w3.org/2000/svg';
+const add = (parent, name, attrs) => {
+  const node = document.createElementNS(NS, name);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  parent.append(node);
+  return node;
+};
+const plate = $('plate');
+let seed = 11;
+const rnd = (a, b) => { seed = (seed * 16807) % 2147483647; return a + (seed / 2147483647) * (b - a); };
+const defs = add(plate, 'defs', {});
+const shade = (id, stops) => {
+  const g = add(defs, 'radialGradient', { id, cx: '35%', cy: '28%', r: '80%' });
+  stops.forEach(([offset, color]) => add(g, 'stop', { offset, 'stop-color': color }));
+};
+shade('meat', [[0, '#b5623a'], [0.55, '#7d3517'], [1, '#4a1a0a']]);
+shade('china', [[0, '#ffffff'], [0.75, '#fdf4ee'], [1, '#e7d3ca']]);
+add(plate, 'ellipse', { cx: 312, cy: 322, rx: 280, ry: 276, fill: '#000', opacity: 0.2 });
+add(plate, 'circle', { cx: 300, cy: 300, r: 278, fill: 'url(#china)' });
+add(plate, 'circle', { cx: 300, cy: 300, r: 214, fill: '#f3e2d9' });
+add(plate, 'circle', { cx: 303, cy: 304, r: 208, fill: '#fffaf6' });
+const nest = add(plate, 'g', { id: 'nest', fill: 'none', 'stroke-linecap': 'round' });
+for (let i = 0; i < 64; i++) {
+  // Loops of spaghetti: wide ones first, tight ones on top.
+  const r = 176 - i * 2 + rnd(-14, 14);
+  const a = rnd(0, 6.28);
+  const cx = 300 + rnd(-20, 20);
+  const cy = 300 + rnd(-20, 20);
+  const squash = rnd(0.72, 1);
+  const pts = [];
+  const turn = rnd(3.4, 5.6);
+  for (let t = 0; t <= 18; t++) {
+    const w = a + (turn * t) / 18;
+    const q = r + Math.sin(t * 0.9 + i) * 7;
+    const x = Math.cos(w) * q;
+    const y = Math.sin(w) * q * squash;
+    pts.push([cx + x * Math.cos(i) - y * Math.sin(i), cy + x * Math.sin(i) + y * Math.cos(i)]);
+  }
+  // Curves through the midpoints keep every noodle smooth.
+  let d = `M${pts[0].map(Math.round)}`;
+  for (let t = 1; t < pts.length - 1; t++) {
+    const [p, q] = [pts[t], pts[t + 1]];
+    d += `Q${p.map((v) => v.toFixed(1))} ${((p[0] + q[0]) / 2).toFixed(1)},${((p[1] + q[1]) / 2).toFixed(1)}`;
+  }
+  [['#b87400', 13], [i % 3 ? '#ffc533' : '#f5b01c', 9.5], ['#ffe596', 2.2]].forEach(([stroke, width]) => add(nest, 'path', { d, stroke, 'stroke-width': width, 'stroke-linejoin': 'round' }));
+}
+const sauce = add(plate, 'g', {});
+add(sauce, 'path', { d: 'M212 268c-14-58 44-84 92-74 40-22 104 12 98 62 30 40 2 96-46 96-28 34-92 28-108-8-46 4-66-44-36-76z', fill: '#a81c10' });
+add(sauce, 'path', { d: 'M222 262c-10-48 42-68 84-58 38-18 88 10 84 52 24 36 0 80-42 80-26 28-78 24-92-8-40 2-58-38-34-66z', fill: '#e23a22' });
+add(sauce, 'path', { d: 'M244 246c4-22 30-32 52-28', fill: 'none', stroke: '#ff8a6b', 'stroke-width': 7, 'stroke-linecap': 'round' });
+const balls = add(plate, 'g', {});
+[[262, 366, -30], [352, 214, 40]].forEach(([x, y, a]) => {
+  const leaf = add(plate, 'g', { transform: `translate(${x} ${y}) rotate(${a})` });
+  add(leaf, 'path', { d: 'M0 0C14-26 46-26 66 0 46 24 14 24 0 0z', fill: '#2f8a3a' });
+  add(leaf, 'path', { d: 'M0 0C14-26 46-26 66 0z', fill: '#4cae52' });
+  add(leaf, 'path', { d: 'M4 0H60', stroke: '#256d2e', 'stroke-width': 2.5 });
+});
+const SPOTS = [[300, 262], [250, 306], [350, 306], [302, 344], [232, 240], [372, 244], [196, 300], [404, 300], [300, 196], [246, 388], [358, 388], [180, 232], [420, 232], [300, 424]];
+function serve(count) {
+  const n = Math.min(count, SPOTS.length);
+  if (balls.childElementCount !== n) nest.style.rotate = `${n * 9}deg`;
+  while (balls.childElementCount > n) balls.lastChild.remove();
+  while (balls.childElementCount < n) {
+    const i = balls.childElementCount;
+    const [x, y] = SPOTS[i];
+    const ball = add(balls, 'g', { class: 'ball' });
+    ball.style.animationDelay = `${Math.min(i, 8) * 45}ms`;
+    add(ball, 'ellipse', { cx: x + 7, cy: y + 11, rx: 33, ry: 29, fill: '#5e0f08', opacity: 0.45 });
+    add(ball, 'circle', { cx: x, cy: y, r: 32, fill: 'url(#meat)' });
+    [[-12, 6], [8, 14], [12, -8], [-4, -4], [2, 22]].forEach(([dx, dy]) => add(ball, 'circle', { cx: x + dx, cy: y + dy, r: 2.6, fill: '#4a1a0a' }));
+    add(ball, 'path', { d: `M${x - 20} ${y - 10}q6-13 20-14`, fill: 'none', stroke: '#e6a07a', 'stroke-width': 5, 'stroke-linecap': 'round' });
+  }
+}
+
+// ---- The tool ------------------------------------------------------------
+const SAMPLES = {
+  'Bug report': [`Hi, login fails for sara.k@acme.io (+213 555 12 34 56).
+
+DATABASE_URL=postgres://admin:S3cr3tPw@10.20.30.40/shop
+password: hunter2
+
+Error at C:\\Users\\sara.k\\shop\\login.js:42
+Can you write her a reply and fix the config?`, `Hi! I've written to [EMAIL_1]. In your config, [PASSWORD_2] is too weak. Set a stronger password on [IP_1], then restart.`],
+  'Customer email': [`From: Karim Haddad <karim.haddad@example.org>
+Phone: +33 6 12 34 56 78
+
+Hello, I was charged twice on card 4111 1111 1111 1111.
+Please refund me to DE89 3704 0044 0532 0130 00.
+
+Write a polite answer.`, `Dear customer,
+
+We will refund [IBAN_1] within 5 days and confirm at [EMAIL_1].`],
+  'Server log': [`14:02:11 login ok user=root from 203.0.113.42
+14:02:15 Authorization: Bearer 9f8e7d6c5b4a39281706f5e4d3c2b1a0
+14:02:19 login failed user=root from 198.51.100.7
+14:02:20 login failed user=root from 198.51.100.7
+Is someone attacking my server?`, `Yes, probably. [IP_2] keeps failing to log in as root. Block it, and keep [IP_1] if that is you.`],
+};
+let kept = []; // placeholders already copied keep their number for good
+let vault = new Vault();
+let words = [];
+let allow = [];
+let safe = '';
+let answer = '';
+
+function fill(node, parts) {
+  node.replaceChildren(...parts.filter(([t]) => t).map(([text, cls, value]) => {
+    if (!cls) return document.createTextNode(text);
+    const s = document.createElement('span');
+    s.className = cls;
+    s.textContent = text;
+    if (value !== undefined) {
+      s.tabIndex = 0;
+      s.role = 'button';
+      s.title = 'Click to show this value';
+      s.setAttribute('aria-label', `${text.slice(1, -1)}, hidden. Show this value`);
+      s.dataset.value = value;
+    }
+    return s;
+  }));
+}
+function tags(node, items, label, remove) {
+  node.replaceChildren(...items.map((item) => {
+    const b = document.createElement('button');
+    b.textContent = item.length > 24 ? `${item.slice(0, 23)}…` : item;
+    b.setAttribute('aria-label', `${label} ${item}`);
+    b.title = b.getAttribute('aria-label');
+    b.onclick = () => { remove(item); update(); };
+    return b;
+  }));
+}
+function update() {
+  const text = $('in').value;
+  vault = new Vault(kept);
+  const r = cloak(text, vault, { words, allow });
+  safe = r.text;
+  const parts = [];
+  let at = 0;
+  for (const f of r.findings) {
+    parts.push([text.slice(at, f.start)], [`[${f.token}]`, 'chip', f.value]);
+    at = f.end;
+  }
+  fill($('out'), [...parts, [text.slice(at)]]);
+  $('status').textContent = r.findings.length ? `Hidden: ${summarize(r.findings)}` : text ? 'Nothing sensitive found. Read it once more yourself.' : '';
+  tags($('words'), words, 'Stop hiding', (w) => { words = words.filter((x) => x !== w); });
+  tags($('shown'), allow, 'Hide again:', (w) => { allow = allow.filter((x) => x !== w); });
+  $('tip').hidden = words.length > 0;
+  serve(new Set(r.findings.map((f) => f.token)).size);
+  updateAnswer();
+}
+function updateAnswer() {
+  const text = $('ans').value;
+  const r = restore(text, vault);
+  answer = r.text;
+  const parts = [];
+  let at = 0;
+  for (const s of r.spans) {
+    parts.push([answer.slice(at, s.start)], [answer.slice(s.start, s.end), 'real']);
+    at = s.end;
+  }
+  fill($('res'), [...parts, [answer.slice(at)]]);
+  $('status2').textContent = r.count ? `Restored ${r.count} value${r.count > 1 ? 's' : ''}` : text ? 'No placeholders from this page in the answer' : '';
+}
+async function copy(text, button) {
+  const label = button.dataset.label ??= button.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    button.textContent = 'Copied';
+  } catch {
+    button.textContent = 'Select it and press Ctrl+C';
+  }
+  setTimeout(() => { button.textContent = label; }, 1800);
+}
+const remember = () => { kept = vault.toJSON(); };
+
+for (const name in SAMPLES) {
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.onclick = () => {
+    [$('in').value, $('ans').value] = SAMPLES[name];
+    kept = []; words = []; allow = [];
+    for (const x of $('samples').querySelectorAll('button')) x.setAttribute('aria-pressed', x === b);
+    update();
+  };
+  $('samples').append(b);
+}
+const picked = () => {
+  const { selectionStart: a, selectionEnd: b, value } = $('in');
+  const s = value.slice(a, b).trim();
+  return s.length > 1 && s.length <= 80 && !s.includes('\n') ? s : '';
+};
+document.addEventListener('selectionchange', () => {
+  if (document.activeElement !== $('in')) return;
+  const s = picked();
+  $('hide').hidden = !s;
+  $('hide').textContent = `Hide “${s.length > 20 ? `${s.slice(0, 19)}…` : s}”`;
+});
+$('hide').onclick = () => {
+  const s = picked();
+  if (s && !words.includes(s)) words.push(s);
+  allow = allow.filter((x) => x !== s);
+  $('hide').hidden = true;
+  update();
+};
+const unhide = (e) => {
+  const value = e.target.dataset?.value;
+  if (value === undefined || !getSelection().isCollapsed) return;
+  allow.push(value);
+  words = words.filter((w) => w.toLowerCase() !== value.toLowerCase());
+  update();
+};
+$('out').addEventListener('click', unhide);
+$('out').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.value !== undefined) { e.preventDefault(); unhide(e); } });
+$('out').addEventListener('copy', remember);
+$('in').addEventListener('input', () => {
+  for (const x of $('samples').querySelectorAll('button')) x.setAttribute('aria-pressed', false);
+  update();
+});
+$('ans').addEventListener('input', updateAnswer);
+$('reset').onclick = () => {
+  $('in').value = $('ans').value = '';
+  kept = []; words = []; allow = [];
+  for (const x of $('samples').querySelectorAll('button')) x.setAttribute('aria-pressed', false);
+  update();
+  $('in').focus();
+};
+$('copy').onclick = (e) => { remember(); copy(safe, e.currentTarget); };
+$('copy2').onclick = (e) => copy(answer, e.currentTarget);
+$('copycmd').onclick = (e) => copy($('cmd').textContent, e.currentTarget);
+$('slide').oninput = (e) => $('compare').style.setProperty('--at', `${e.target.value}%`);
+$('samples').querySelector('button').click();
+}
+</script>
+</body>
+</html>
