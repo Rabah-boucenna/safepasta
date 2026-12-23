@@ -1,6 +1,6 @@
 {
   "name": "safepasta",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Paste anything into AI safely. Hides secrets and personal data in text and screenshots, then puts the real values back in the answer. 100% offline.",
   "type": "module",
   "bin": {
@@ -15,10 +15,12 @@
   "scripts": {
     "test": "node --test --test-timeout=60000",
     "bench": "node bench/accuracy.js",
-    "build:web": "node docs/build.js"
+    "build:web": "node docs/build.js",
+    "build:extension": "node extension/build.mjs",
+    "build:app": "node tools/build-app.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.12"
   },
   "keywords": [
     "privacy",

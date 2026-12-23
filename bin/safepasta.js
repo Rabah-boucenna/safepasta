@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
+import { isSea } from 'node:sea';
 import { parseArgs } from 'node:util';
 import { cloak, restore, summarize, detect } from '../src/engine.js';
 import { loadVault, saveVault, forgetVault, loadConfig } from '../src/vault-file.js';
+import { VERSION } from '../src/version.js';
 import { readClipboard, writeClipboard } from '../src/clipboard.js';
 
 const HELP = `safepasta - paste anything into AI safely
@@ -47,10 +49,11 @@ async function main() {
       version: { type: 'boolean', short: 'v' },
     },
   });
-  const [command = 'clip', file, file2] = positionals;
+  // Double-clicking SafePasta.exe starts the tray app.
+  const [command = isSea() ? 'start' : 'clip', file, file2] = positionals;
   if (values.help || command === 'help') return console.log(HELP);
   if (values.version) {
-    return console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
+    return console.log(VERSION);
   }
   const options = () => {
     const config = loadConfig();

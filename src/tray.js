@@ -2,12 +2,23 @@
 // only and disappear when the app quits.
 
 import { spawn } from 'node:child_process';
-import { resolve } from 'node:path';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
+import { getAsset, isSea } from 'node:sea';
 import { fileURLToPath } from 'node:url';
 import { Vault, cloak, restore, summarize, toBars, toRows, wordsToCover } from './engine.js';
 
-const HOST = fileURLToPath(new URL('../desktop/host.ps1', import.meta.url));
+// SafePasta.exe carries the helper inside itself; unpack it for this run only.
+function helper() {
+  if (!isSea()) return fileURLToPath(new URL('../desktop/host.ps1', import.meta.url));
+  const folder = mkdtempSync(join(tmpdir(), 'safepasta-'));
+  process.once('exit', () => rmSync(folder, { recursive: true, force: true }));
+  const file = join(folder, 'host.ps1');
+  writeFileSync(file, getAsset('host.ps1', 'utf8'));
+  return file;
+}
 const enc = (s) => Buffer.from(s, 'utf8').toString('base64');
 const dec = (s) => Buffer.from(s, 'base64').toString('utf8');
 
@@ -55,7 +66,7 @@ function host(args, options, onLine) {
     throw new Error('This command is Windows-only for now. On macOS and Linux, bind a shortcut to "safepasta" and "safepasta back".');
   }
   const state = { vault: new Vault() };
-  const child = spawn('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', HOST, ...args], { windowsHide: true });
+  const child = spawn('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', helper(), ...args], { windowsHide: true });
   let errors = '';
   child.stderr.setEncoding('utf8').on('data', (d) => { errors += d; });
   child.stdin.on('error', () => {}); // the exit handler reports it
