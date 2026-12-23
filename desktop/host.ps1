@@ -275,11 +275,16 @@ $bmp = New-Object Drawing.Bitmap 32, 32
 $g = [Drawing.Graphics]::FromImage($bmp)
 $g.FillEllipse([Drawing.Brushes]::Gold, 1, 1, 30, 30); $g.FillRectangle([Drawing.Brushes]::Black, 3, 12, 26, 8); $g.Dispose()
 $icon.Icon = [Drawing.Icon]::FromHandle($bmp.GetHicon())
+[SafePastaCard]::SharpText()
+$card = New-Object SafePastaCard
+function Show-Card([string]$Title, [string]$Detail = '', [string[]]$Chips = @(), $Picture = $null, [switch]$Bad, [switch]$Undo) {
+  $card.Pop($Title, $Detail, $Chips, $Picture, [bool]$Bad, [bool]$Undo)
+}
 # One tray app is enough. A second start only says so, then leaves.
 if ([SafePastaKeys]::Running()) {
   $icon.Visible = $true
   Show-Card 'SafePasta is already running' 'Look for the yellow plate next to the clock.'
-  $bye = New-Object Windows.Forms.Timer; $bye.Interval = 4000
+  $bye = New-Object Windows.Forms.Timer; $bye.Interval = 3000
   $bye.add_Tick({ [Windows.Forms.Application]::Exit() }); $bye.Start()
   [Windows.Forms.Application]::Run(); $icon.Visible = $false; exit 0
 }
@@ -293,11 +298,6 @@ $asked = "$CloakKey,$RestoreKey"
 $CloakKey = Register-Key 1 $CloakKey 'HJKP'
 $RestoreKey = Register-Key 2 $RestoreKey 'YBGO'
 $icon.Text = "SafePasta: Ctrl+Alt+$CloakKey hides, Ctrl+Alt+$RestoreKey restores"
-[SafePastaCard]::SharpText()
-$card = New-Object SafePastaCard
-function Show-Card([string]$Title, [string]$Detail = '', [string[]]$Chips = @(), $Picture = $null, [switch]$Bad, [switch]$Undo) {
-  $card.Pop($Title, $Detail, $Chips, $Picture, [bool]$Bad, [bool]$Undo)
-}
 # What the clipboard held before the last change, so Undo can put it back.
 $script:before = $null
 $card.add_Undo({
@@ -315,17 +315,31 @@ function Set-Text([string]$Text, [bool]$Private) {
   if ($Private) { $data.SetData('ExcludeClipboardContentFromMonitorProcessing', (New-Object IO.MemoryStream (, [byte[]](1, 0, 0, 0)))) }
   [Windows.Forms.Clipboard]::SetDataObject($data, $true, 10, 50)
 }
+# Another program may be using the clipboard for a moment. Returns text, a
+# picture, or nothing when there is nothing usable on it.
+function Read-Clipboard {
+  for ($try = 1; ; $try++) {
+    try {
+      if ([Windows.Forms.Clipboard]::ContainsText()) { $got = [Windows.Forms.Clipboard]::GetText(); if ($got) { return $got } }
+      elseif ([Windows.Forms.Clipboard]::ContainsImage()) { $got = [Windows.Forms.Clipboard]::GetImage(); if ($got) { return $got } }
+      else { return }
+    } catch { if ($try -ge 5) { throw } }
+    if ($try -ge 5) { throw 'The clipboard is busy. Please try again.' }
+    Start-Sleep -Milliseconds 100
+  }
+}
 function Invoke-Cloak {
-  if ([Windows.Forms.Clipboard]::ContainsText()) {
-    $text = [Windows.Forms.Clipboard]::GetText()
+  $copied = Read-Clipboard
+  if ($copied -is [string]) {
+    $text = $copied
     $reply = Send-Request @('cloak', (ConvertTo-B64 $text))
     if ($reply[0] -eq 'ok') {
       Set-Text (ConvertFrom-B64 $reply[1]) $false
       $script:before = $text
       Show-Card 'Safe to paste' '' (ConvertFrom-B64 $reply[2]).Split("`n") -Undo
     } else { Show-Card 'Nothing to hide' 'I found nothing sensitive. Give it a quick look anyway.' }
-  } elseif ([Windows.Forms.Clipboard]::ContainsImage()) {
-    $image = [Windows.Forms.Clipboard]::GetImage()
+  } elseif ($copied) {
+    $image = $copied
     $r = Protect-Image $image
     if ($r.Count) {
       [Windows.Forms.Clipboard]::SetDataObject($r.Image, $true, 10, 50)
@@ -337,8 +351,8 @@ function Invoke-Cloak {
   } else { Show-Card 'Nothing copied yet' "Copy some text or a screenshot, then press Ctrl+Alt+$CloakKey." }
 }
 function Invoke-Restore {
-  if (-not [Windows.Forms.Clipboard]::ContainsText()) { Show-Card 'Nothing copied yet' "Copy the AI's answer first."; return }
-  $text = [Windows.Forms.Clipboard]::GetText()
+  $text = Read-Clipboard
+  if ($text -isnot [string]) { Show-Card 'Nothing copied yet' "Copy the AI's answer first."; return }
   $reply = Send-Request @('restore', (ConvertTo-B64 $text))
   if ($reply[0] -eq 'ok') {
     Set-Text (ConvertFrom-B64 $reply[1]) $true
@@ -369,5 +383,13 @@ $icon.Visible = $true
 $names = foreach ($k in $CloakKey, $RestoreKey) { if ($k) { "Ctrl+Alt+$k" } else { 'The tray icon' } }
 Show-Card 'SafePasta is ready' "$($names[0]) hides what you copied.`n$($names[1]) puts the real values back."
 [Console]::Out.WriteLine("ready`t$CloakKey`t$RestoreKey"); [Console]::Out.Flush()
+# The first text recognition is slow because Windows loads it then. Do that now,
+# so the first screenshot is quick. If it fails, the first real use will say why.
+$warm = New-Object Windows.Forms.Timer; $warm.Interval = 300
+$warm.add_Tick({
+  $warm.Stop()
+  try { $script:ocr = Get-Engine; $blank = New-Object Drawing.Bitmap 64, 64; $null = Read-Words $blank 1.0; $blank.Dispose() } catch { [Console]::Error.WriteLine($_.Exception.Message) }
+})
+$warm.Start()
 [Windows.Forms.Application]::Run()
 $icon.Visible = $false; $icon.Dispose()
