@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- A demo and clearer instructions on the extension's page. Nothing else changed.
+
 ## 0.3.1
 
 - Hides Algerian national ID numbers next to a label. Thanks to [@maxlongartist](https://github.com/maxlongartist).
