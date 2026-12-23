@@ -1,0 +1,56 @@
+{
+  "name": "safepasta",
+  "displayName": "SafePasta: hide secrets from AI",
+  "description": "Copy code, logs and config for ChatGPT, Claude or any AI without your keys, passwords and personal data. Restores the real values in the answer. Offline.",
+  "version": "0.3.0",
+  "publisher": "rabah-boucenna",
+  "license": "MIT",
+  "icon": "icon.png",
+  "galleryBanner": { "color": "#1f1516", "theme": "dark" },
+  "repository": { "type": "git", "url": "https://github.com/Rabah-boucenna/safepasta.git" },
+  "homepage": "https://rabah-boucenna.github.io/safepasta/",
+  "bugs": { "url": "https://github.com/Rabah-boucenna/safepasta/issues" },
+  "categories": ["AI", "Other"],
+  "keywords": ["privacy", "secrets", "redact", "chatgpt", "claude", "pii", "security"],
+  "engines": { "vscode": "^1.90.0" },
+  "main": "./dist/extension.js",
+  "browser": "./dist/extension.js",
+  "activationEvents": [],
+  "capabilities": { "untrustedWorkspaces": { "supported": true }, "virtualWorkspaces": true },
+  "contributes": {
+    "commands": [
+      { "command": "safepasta.copy", "category": "SafePasta", "title": "Copy for AI (hide secrets)" },
+      { "command": "safepasta.paste", "category": "SafePasta", "title": "Paste AI Answer (restore real values)" },
+      { "command": "safepasta.copyTerminal", "category": "SafePasta", "title": "Copy Terminal Selection for AI (hide secrets)" },
+      { "command": "safepasta.check", "category": "SafePasta", "title": "Check This File for Secrets" },
+      { "command": "safepasta.alwaysHide", "category": "SafePasta", "title": "Always Hide the Selected Text" },
+      { "command": "safepasta.forget", "category": "SafePasta", "title": "Forget Remembered Values" }
+    ],
+    "keybindings": [
+      { "command": "safepasta.copy", "key": "ctrl+alt+shift+m", "mac": "cmd+alt+shift+m", "when": "editorTextFocus" },
+      { "command": "safepasta.copyTerminal", "key": "ctrl+alt+shift+m", "mac": "cmd+alt+shift+m", "when": "terminalFocus" },
+      { "command": "safepasta.paste", "key": "ctrl+alt+shift+u", "mac": "cmd+alt+shift+u", "when": "editorTextFocus && !editorReadonly" }
+    ],
+    "menus": {
+      "editor/context": [
+        { "command": "safepasta.copy", "group": "9_cutcopypaste@10" },
+        { "command": "safepasta.paste", "group": "9_cutcopypaste@11", "when": "!editorReadonly" }
+      ],
+      "terminal/context": [{ "command": "safepasta.copyTerminal", "group": "safepasta" }],
+      "commandPalette": [
+        { "command": "safepasta.copy", "when": "editorIsOpen" },
+        { "command": "safepasta.paste", "when": "editorIsOpen" },
+        { "command": "safepasta.check", "when": "editorIsOpen" },
+        { "command": "safepasta.alwaysHide", "when": "editorHasSelection" }
+      ]
+    },
+    "configuration": {
+      "title": "SafePasta",
+      "properties": {
+        "safepasta.words": { "type": "array", "items": { "type": "string" }, "default": [], "scope": "machine", "markdownDescription": "Always hide these words, such as names, your company or a project. Kept on this computer: Settings Sync does not upload it." },
+        "safepasta.allow": { "type": "array", "items": { "type": "string" }, "default": [], "scope": "machine", "description": "Never hide these exact values." },
+        "safepasta.secretsOnly": { "type": "boolean", "default": false, "scope": "machine", "description": "Hide keys and passwords only, and leave personal data as it is." }
+      }
+    }
+  }
+}
