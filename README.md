@@ -9,6 +9,7 @@
 - **Works with every AI.** It works on your clipboard, so ChatGPT, Claude, Gemini and the rest are all the same to it.
 - **Screenshots too.** It reads the picture on your PC and paints solid black bars over secrets. Not blur, which can sometimes be undone.
 - **The answer still makes sense.** The same value always gets the same placeholder, and one key press restores the real ones.
+- **Always undoable.** A small card shows what was hidden, with an Undo button.
 - **Nothing leaves your computer.** No account, no network requests, no dependencies.
 
 ## Install
