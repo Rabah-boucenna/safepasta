@@ -18,3 +18,63 @@ jobs:
       - run: npm test
       - run: npm run bench -- --strict
       - run: node docs/build.js --check
+
+  vscode: # the extension inside a real VS Code
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run build:extension
+      - run: npm install --no-save @vscode/test-electron@2
+      - run: node extension/test/run.mjs
+        if: runner.os == 'Windows'
+      - run: xvfb-run -a node extension/test/run.mjs
+        if: runner.os == 'Linux'
+
+  package: # SafePasta.exe and the VS Code extension file
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save postject@1.0.0-alpha.6
+      - run: npm run build:app
+      - name: Test SafePasta.exe the way a double-click starts it
+        shell: powershell
+        run: ./test/windows-app.ps1 -App dist/SafePasta.exe; exit $LASTEXITCODE
+      - run: npm run build:extension
+      - run: npx --yes @vscode/vsce@3 package --no-dependencies --out ../dist/safepasta-vscode.vsix
+        working-directory: extension
+      - name: Checksums
+        shell: bash
+        run: cd dist && sha256sum SafePasta.exe safepasta-vscode.vsix > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: downloads
+          path: |
+            dist/SafePasta.exe
+            dist/safepasta-vscode.vsix
+            dist/SHA256SUMS.txt
+
+  release: # only for version tags, and only when everything above passed
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, vscode, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloads
+          path: dist
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --title "SafePasta ${GITHUB_REF_NAME#v}" --notes-file "docs/releases/$GITHUB_REF_NAME.md" --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
