@@ -27,9 +27,14 @@ Nothing ever leaves your computer.`;
 
 const say = (s) => process.stderr.write(`${s}\n`);
 
-function input(file) {
-  if (!file && process.stdin.isTTY) throw new Error('Give a file name or pipe some text in.');
-  return readFileSync(file ?? 0, 'utf8');
+async function input(file) {
+  if (file) return readFileSync(file, 'utf8');
+  if (process.stdin.isTTY) throw new Error('Give a file name or pipe some text in.');
+  // Not readFileSync(0): on Linux and macOS that fails with EAGAIN while the
+  // program before us in the pipe is still working.
+  const chunks = [];
+  for await (const chunk of process.stdin) chunks.push(chunk);
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 async function main() {
@@ -74,16 +79,20 @@ async function main() {
       return say(`Restored ${r.count} value${r.count > 1 ? 's' : ''}.`);
     }
     case 'cloak': {
+      const text = await input(file);
       const vault = loadVault();
-      const r = cloak(input(file), vault, options());
+      const r = cloak(text, vault, options());
       saveVault(vault);
       process.stdout.write(r.text);
       return say(r.findings.length ? `Hidden: ${summarize(r.findings)}` : 'Nothing sensitive found.');
     }
-    case 'restore':
-      return void process.stdout.write(restore(input(file), loadVault()).text);
+    case 'restore': {
+      // Read everything first: by then the cloak step of the pipe has saved its values.
+      const text = await input(file);
+      return void process.stdout.write(restore(text, loadVault()).text);
+    }
     case 'check': {
-      const text = input(file);
+      const text = await input(file);
       const found = detect(text, options());
       for (const f of found) {
         console.log(`${file ?? 'stdin'}:${text.slice(0, f.start).split('\n').length}: ${f.type}`);

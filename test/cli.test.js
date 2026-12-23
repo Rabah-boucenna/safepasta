@@ -23,9 +23,10 @@ test('wraps a command-line AI in one pipe', () => {
   const quote = (p) => `"${p}"`;
   const safepasta = `${quote(process.execPath)} ${quote(BIN)}`;
   // Stands in for the AI: repeats what it was sent, so the test sees what an AI would see.
+  // It answers late, as a real one does.
   const ai = join(home, 'ai.mjs');
   const seen = join(home, 'seen.txt');
-  writeFileSync(ai, `import { readFileSync, writeFileSync } from 'node:fs'; const t = readFileSync(0, 'utf8'); writeFileSync(process.argv[2], t); process.stdout.write('Answer: ' + t);`);
+  writeFileSync(ai, `import { writeFileSync } from 'node:fs'; let t = ''; for await (const c of process.stdin.setEncoding('utf8')) t += c; await new Promise((r) => setTimeout(r, 300)); writeFileSync(process.argv[2], t); process.stdout.write('Answer: ' + t);`);
   const r = spawnSync(`${safepasta} cloak | ${quote(process.execPath)} ${quote(ai)} ${quote(seen)} | ${safepasta} restore`, {
     shell: true, input: 'login sara@pipe.io password: hunter2', encoding: 'utf8', env: { ...process.env, SAFEPASTA_HOME: home },
   });
