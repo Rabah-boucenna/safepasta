@@ -37,6 +37,20 @@ jobs:
       - run: xvfb-run -a node extension/in-vscode/run.mjs
         if: runner.os == 'Linux'
 
+  skill: # the agent skill, installed the way the README says
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: safepasta
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: mkdir project && cd project && git init -q && npx --yes skills add ../safepasta --skill safepasta --agent claude-code --agent codex --agent cursor --yes
+        env:
+          DISABLE_TELEMETRY: 1
+      - run: cd project && find . -path '*skills/safepasta/SKILL.md' && test -f .claude/skills/safepasta/SKILL.md && cmp .claude/skills/safepasta/SKILL.md ../safepasta/skills/safepasta/SKILL.md
+
   package: # SafePasta.exe and the VS Code extension file
     runs-on: windows-latest
     steps:
@@ -65,7 +79,7 @@ jobs:
 
   release: # only for version tags, and only when everything above passed
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, vscode, package]
+    needs: [test, vscode, skill, package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
