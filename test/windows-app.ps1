@@ -1,0 +1,97 @@
+# End-to-end test of the tray app. It runs inside its own window station, which
+# has its own clipboard, so the clipboard of whoever runs the tests is untouched.
+param([switch]$Inside, [string]$Log)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot
+function Write-Log($s) { if ($Inside) { Add-Content -Path $Log -Value $s -Encoding UTF8 } else { Write-Host $s } }
+if (-not $Inside) {
+  Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class Station {
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct SI { public int cb; public string r, desktop, title; public int x, y, xs, ys, xc, yc, fill, flags; public short show, r2; public IntPtr r3, i, o, e; }
+  [StructLayout(LayoutKind.Sequential)] struct PI { public IntPtr process, thread; public int pid, tid; }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateWindowStation(string n, int f, uint a, IntPtr s);
+  [DllImport("user32.dll", SetLastError = true)] static extern bool SetProcessWindowStation(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetProcessWindowStation();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateDesktop(string n, IntPtr d, IntPtr m, int f, uint a, IntPtr s);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CreateProcess(string app, string cmd, IntPtr a, IntPtr b, bool inherit, uint flags, IntPtr env, string dir, ref SI si, out PI pi);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool GetUserObjectInformation(IntPtr h, int i, System.Text.StringBuilder s, int n, out int need);
+  [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr h, uint ms);
+  [DllImport("kernel32.dll")] static extern bool GetExitCodeProcess(IntPtr h, out int code);
+  [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr h, uint code);
+  public static int Run(string cmd, string dir, uint ms) {
+    // Only administrators may choose a name, so let Windows pick one.
+    IntPtr old = GetProcessWindowStation(), ws = CreateWindowStation(null, 0, 0x000F037F, IntPtr.Zero);
+    if (ws == IntPtr.Zero) throw new System.ComponentModel.Win32Exception();
+    var sb = new System.Text.StringBuilder(256); int need;
+    GetUserObjectInformation(ws, 2, sb, 512, out need);
+    string name = sb.ToString();
+    SetProcessWindowStation(ws);
+    IntPtr desk = CreateDesktop("Default", IntPtr.Zero, IntPtr.Zero, 0, 0x000F01FF, IntPtr.Zero);
+    int err = Marshal.GetLastWin32Error(); SetProcessWindowStation(old);
+    if (desk == IntPtr.Zero) throw new System.ComponentModel.Win32Exception(err);
+    var si = new SI { desktop = name + "\\Default" }; si.cb = Marshal.SizeOf(si); PI pi;
+    if (!CreateProcess(null, cmd, IntPtr.Zero, IntPtr.Zero, false, 0x08000000, IntPtr.Zero, dir, ref si, out pi)) throw new System.ComponentModel.Win32Exception();
+    if (WaitForSingleObject(pi.process, ms) != 0) { TerminateProcess(pi.process, 99); return 99; }
+    int code; GetExitCodeProcess(pi.process, out code); return code;
+  }
+}
+'@
+  $Log = [IO.Path]::GetTempFileName()
+  $code = [Station]::Run("powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Inside -Log `"$Log`"", $root, 50000)
+  Get-Content $Log -Encoding UTF8; Remove-Item $Log
+  exit $code
+}
+
+trap { Write-Log "FAIL $_ $($_.InvocationInfo.PositionMessage)"; if ($app -and -not $app.HasExited) { $app.Kill() }; exit 1 }
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -Namespace T -Name Win -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+'@
+$clip = [Windows.Forms.Clipboard]
+function Wait-Until([scriptblock]$Test, [string]$What, [int]$Ms = 15000) {
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  while ($sw.ElapsedMilliseconds -lt $Ms) { try { if (& $Test) { Write-Log "ok $What ($($sw.ElapsedMilliseconds) ms)"; return } } catch { $last = $_ }; Start-Sleep -Milliseconds 100 }
+  throw "timed out: $What $last"
+}
+# The plain commands first, with their own folder for remembered values.
+$env:SAFEPASTA_HOME = Join-Path ([IO.Path]::GetTempPath()) "safepasta-e2e-$PID"
+$sample = "caf" + [char]0xE9 + " a@b.co`r`npassword: hunter2"
+$clip::SetText($sample)
+# cmd keeps node's messages away from PowerShell, which treats them as errors.
+cmd /c "node bin\safepasta.js 2>nul"
+if ($clip::GetText() -notlike '*`[EMAIL_1`]*`[PASSWORD_1`]') { throw 'safepasta did not hide the clipboard' }
+cmd /c "node bin\safepasta.js back 2>nul"
+if ($clip::GetText() -cne $sample) { throw 'safepasta back did not restore the clipboard' }
+Remove-Item -Recurse $env:SAFEPASTA_HOME
+Write-Log 'ok the plain commands hide and restore the clipboard'
+
+$app = New-Object Diagnostics.Process
+$app.StartInfo = New-Object Diagnostics.ProcessStartInfo 'node', 'bin/safepasta.js start' -Property @{ WorkingDirectory = $root; UseShellExecute = $false; CreateNoWindow = $true }
+$null = $app.Start()
+$script:h = [IntPtr]::Zero
+Wait-Until { $script:h = [T.Win]::FindWindow([NullString]::Value, 'SafePastaHotkeys'); $script:h -ne [IntPtr]::Zero } 'app started'
+function Send-Hotkey([int]$Id) { $null = [T.Win]::PostMessage($script:h, 0x0312, [IntPtr]$Id, [IntPtr]::Zero) }
+
+$original = "Sara sara@acme.io " + [char]0x0633 + [char]0x0627 + " " + [char]::ConvertFromUtf32(0x1F35D) + "`r`npassword: hunter2"
+$clip::SetText($original); Send-Hotkey 1
+Wait-Until { $clip::GetText() -like 'Sara `[EMAIL_1`]*password: `[PASSWORD_1`]' } 'text is hidden'
+Send-Hotkey 2
+Wait-Until { $clip::GetText() -ceq $original } 'text is restored exactly'
+if (-not $clip::ContainsData('ExcludeClipboardContentFromMonitorProcessing')) { throw 'restored text is not marked private' }
+Write-Log 'ok restored text is kept out of clipboard history'
+
+$b = New-Object Drawing.Bitmap 700, 120; $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::White)
+$font = New-Object Drawing.Font 'Consolas', 14
+$g.DrawString('password: Tr0ub4dor-99', $font, [Drawing.Brushes]::Black, 20, 15)
+$g.DrawString('Hello world this stays', $font, [Drawing.Brushes]::Black, 20, 65); $g.Dispose()
+$clip::SetImage($b); Send-Hotkey 1
+# The value sits near x=180, y=28; the second line must stay as it was.
+Wait-Until { $i = [Drawing.Bitmap]$clip::GetImage(); (0..9 | Where-Object { $i.GetPixel(150 + 10 * $_, 28).GetBrightness() -lt 0.05 }).Count -eq 10 } 'screenshot is covered'
+$i = [Drawing.Bitmap]$clip::GetImage()
+for ($x = 0; $x -lt 700; $x += 3) { for ($y = 62; $y -lt 118; $y += 3) { if ($i.GetPixel($x, $y).ToArgb() -ne $b.GetPixel($x, $y).ToArgb()) { throw "changed a harmless line at $x,$y" } } }
+Write-Log 'ok harmless line is untouched'
+$app.Kill()
+Wait-Until { [T.Win]::FindWindow([NullString]::Value, 'SafePastaHotkeys') -eq [IntPtr]::Zero } 'helper closes when the app is killed'
+exit 0
