@@ -76,6 +76,50 @@ test('a file from an older version is read once and then encrypted', () => {
   run(['forget']);
 });
 
+test('UTF-16 files, as Windows PowerShell saves them, are hidden too', () => {
+  const text = 'DB_PASSWORD=hunter2\r\nسارة sara@acme.io\r\n';
+  const file = join(home, 'utf16.env');
+  const little = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')]);
+  const big = Buffer.from(little).swap16();
+  for (const bytes of [little, big]) {
+    writeFileSync(file, bytes);
+    const r = run(['cloak', file]);
+    assert.equal(r.stdout, 'DB_PASSWORD=[PASSWORD_1]\r\nسارة [EMAIL_1]\r\n');
+    assert.equal(run(['restore'], r.stdout).stdout, text);
+    assert.equal(run(['check', file]).status, 1);
+  }
+  // Without the marker nobody can be sure, so it stops and shows nothing.
+  writeFileSync(file, Buffer.from(text, 'utf16le'));
+  for (const command of ['cloak', 'check']) {
+    const r = run([command, file]);
+    assert.equal(r.status, 2);
+    assert.equal(r.stdout, '');
+    assert.match(r.stderr, /not plain text/);
+  }
+  run(['forget']);
+});
+
+test('--out writes a file and keeps values off the screen', () => {
+  const real = join(home, 'real.yml');
+  const safe = join(home, 'safe.yml');
+  writeFileSync(real, 'password: hunter2\n');
+  const a = run(['cloak', real, '--out', safe]);
+  assert.equal(a.stdout, '');
+  assert.equal(readFileSync(safe, 'utf8'), 'password: [PASSWORD_1]\n');
+  writeFileSync(safe, 'password: [PASSWORD_1]\nold: [PASSWORD_7]\n');
+  const b = run(['restore', safe, '-o', real]);
+  assert.equal(readFileSync(real, 'utf8'), 'password: hunter2\nold: [PASSWORD_7]\n');
+  assert.equal(b.stdout, '');
+  assert.ok(!b.stderr.includes('hunter2'));
+  assert.match(b.stderr, /Restored 1 value\..*\n.*\[PASSWORD_7\]/);
+  // Hiding a file onto itself would destroy the only copy of the values.
+  const c = run(['cloak', real, '--out', real]);
+  assert.equal(c.status, 2);
+  assert.match(readFileSync(real, 'utf8'), /hunter2/);
+  assert.equal(run(['check', real, '--out', safe]).status, 2);
+  run(['forget']);
+});
+
 test('version matches the package', () => {
   const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(run(['--version']).stdout.trim(), version);
