@@ -19,6 +19,20 @@ test('cloak, then restore in a separate run', () => {
   assert.equal(run(['restore'], safe.stdout).stdout, text);
 });
 
+test('wraps a command-line AI in one pipe', () => {
+  const quote = (p) => `"${p}"`;
+  const safepasta = `${quote(process.execPath)} ${quote(BIN)}`;
+  // Stands in for the AI: repeats what it was sent, so the test sees what an AI would see.
+  const ai = join(home, 'ai.mjs');
+  const seen = join(home, 'seen.txt');
+  writeFileSync(ai, `import { readFileSync, writeFileSync } from 'node:fs'; const t = readFileSync(0, 'utf8'); writeFileSync(process.argv[2], t); process.stdout.write('Answer: ' + t);`);
+  const r = spawnSync(`${safepasta} cloak | ${quote(process.execPath)} ${quote(ai)} ${quote(seen)} | ${safepasta} restore`, {
+    shell: true, input: 'login sara@pipe.io password: hunter2', encoding: 'utf8', env: { ...process.env, SAFEPASTA_HOME: home },
+  });
+  assert.equal(r.stdout, 'Answer: login sara@pipe.io password: hunter2');
+  assert.ok(!/hunter2|sara/.test(readFileSync(seen, 'utf8')));
+});
+
 test('remembered values expire after a day and can be forgotten', () => {
   const file = join(home, 'vault.json');
   run(['cloak'], 'a@b.co');

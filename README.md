@@ -12,6 +12,23 @@
 - **Always undoable.** A small card shows what was hidden, with an Undo button.
 - **Nothing leaves your computer.** No account, no network requests, no dependencies.
 
+## Use it with your AI
+
+There is nothing to connect: SafePasta works on what you copy, so it fits any chat app.
+
+1. **Copy** an error, an email, a config file or a screenshot.
+2. **Press `Ctrl+Alt+M`.** Secrets become placeholders such as `[PASSWORD_1]`.
+3. **Paste** into ChatGPT, Claude, Gemini or any other AI. It answers using the placeholders.
+4. **Copy the answer and press `Ctrl+Alt+U`.** Your real values are back.
+
+With a command-line AI, put SafePasta on both sides:
+
+```
+cat error.log | safepasta cloak | your-ai | safepasta restore
+```
+
+SafePasta can't stop an AI agent that opens your files by itself. Give it a safe copy instead: `safepasta cloak config.yml > safe.yml`.
+
 ## Install
 
 You need [Node.js](https://nodejs.org) 20 or newer and Git.
