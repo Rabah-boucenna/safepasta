@@ -56,7 +56,7 @@ The [web page](https://rabah-boucenna.github.io/safepasta/) also works offline: 
 
 **Secrets:** API keys and tokens from more than 25 services (OpenAI, Anthropic, Google, AWS, GitHub, Stripe, Slack and others), private keys, JWTs, passwords in URLs, config files, commands and headers.
 
-**Personal data:** emails, phone numbers, card numbers, IBANs, IP and MAC addresses, the user name in file paths, and ID numbers from the US, UK, France, Spain, Italy and Brazil.
+**Personal data:** emails, phone numbers, card numbers, IBANs, IP and MAC addresses, the user name in file paths, and ID numbers from the US, UK, France, Spain, Italy, Brazil and Algeria.
 
 **Your own words:** people, companies and projects can't be guessed reliably, so list them in `~/.safepasta/config.json`:
 

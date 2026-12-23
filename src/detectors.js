@@ -126,6 +126,15 @@ export const personalRules = [
   },
   { type: 'PHONE', re: /\b(?:phone|mobile|cell|tel|telephone|whatsapp|fax|téléphone|telefono|teléfono|telefon|هاتف|جوال)(?: ?(?:number|no\.?|#))?["']?[ \t]{0,4}[:=][ \t]{0,4}["']?(\+?\d[\d ().-]{5,20}\d)/gi, group: 1, validate: phone, priority: 55 },
   {
+    // Algerian NIN: 18 digits next to a label (décret exécutif 10-210, via fr.wikipedia
+    // "Numéro d'identification national (Algérie)"). No public checksum is documented,
+    // so require the label rather than hiding any 18-digit number.
+    type: 'NATIONAL_ID',
+    re: /(?<![A-Za-z0-9])(?:num[eé]ro\s+d['’]identification\s+national(?:e)?|\bNIN\b|national\s+identification\s+number|رقم\s+(?:التعريف|الهوية)\s+الوطن(?:ي|ية)(?:\s+الموحد)?)(?![A-Za-z])(?:[ \t]{1,4}[:=]?[ \t]{0,8}|[:=][ \t]{0,8})["']?(\d(?:[ -]?\d){17})(?!\d)/gi,
+    group: 1,
+    priority: 63,
+  },
+  {
     // C:\Users\NAME, /Users/NAME, /home/NAME — stack traces leak these all day.
     type: 'USERNAME',
     re: /(?:[A-Za-z]:(?:\\{1,2}|\/)Users(?:\\{1,2}|\/)|(?<![\w.])\/(?:Users|home)\/)([^\\/\s:*?"'<>|,;)\]]{2,64})/g,
