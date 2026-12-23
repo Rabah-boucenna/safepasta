@@ -39,12 +39,21 @@ public static class Station {
 '@
   $Log = [IO.Path]::GetTempFileName()
   $extra = if ($App) { '-App "' + (Resolve-Path $App) + '"' } else { '' }
-  $code = [Station]::Run("powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Inside -Log `"$Log`" $extra", $root, 50000)
+  # Windows gives all these sessions one shared clipboard per login, so take turns.
+  $turn = New-Object Threading.Mutex $false, 'SafePastaTest'
+  try { $null = $turn.WaitOne(100000) } catch [Threading.AbandonedMutexException] { }
+  $code = [Station]::Run("powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Inside -Log `"$Log`" $extra", $root, 90000)
+  $turn.ReleaseMutex()
   Get-Content $Log -Encoding UTF8; Remove-Item $Log
   exit $code
 }
 
-trap { Write-Log "FAIL $_ $($_.InvocationInfo.PositionMessage)"; if ($tray -and -not $tray.HasExited) { $tray.Kill() }; exit 1 }
+trap {
+  if ($tray -and -not $tray.HasExited) { $tray.Kill() }
+  if ($script:complaints -and $script:complaints.Wait(3000)) { Write-Log "the app said: $($script:complaints.Result)" }
+  Write-Log "FAIL $_ $($_.InvocationInfo.PositionMessage)"
+  exit 1
+}
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace T -Name Win -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
@@ -55,10 +64,11 @@ public struct RECT { public int L, T, R, B; }
 '@
 $null = [T.Win]::SetProcessDPIAware()
 $clip = [Windows.Forms.Clipboard]
-function Wait-Until([scriptblock]$Test, [string]$What, [int]$Ms = 15000) {
+function Wait-Until([scriptblock]$Test, [string]$What, [int]$Ms = 30000) {
   $sw = [Diagnostics.Stopwatch]::StartNew()
   while ($sw.ElapsedMilliseconds -lt $Ms) { try { if (& $Test) { Write-Log "ok $What ($($sw.ElapsedMilliseconds) ms)"; return } } catch { $last = $_ }; Start-Sleep -Milliseconds 100 }
-  throw "timed out: $What $last"
+  $on = try { $clip::GetDataObject().GetFormats() -join ', ' } catch { "$_" }
+  throw "timed out: $What $last (on the clipboard: $on)"
 }
 # The plain commands first, with their own folder for remembered values.
 $env:SAFEPASTA_HOME = Join-Path ([IO.Path]::GetTempPath()) "safepasta-e2e-$PID"
@@ -75,8 +85,9 @@ Write-Log 'ok the plain commands hide and restore the clipboard'
 # With -App, test SafePasta.exe the way a double-click starts it.
 $program = if ($App) { $App, '' } else { 'node', 'bin/safepasta.js start' }
 $tray = New-Object Diagnostics.Process
-$tray.StartInfo = New-Object Diagnostics.ProcessStartInfo $program[0], $program[1] -Property @{ WorkingDirectory = $root; UseShellExecute = $false; CreateNoWindow = $true }
+$tray.StartInfo = New-Object Diagnostics.ProcessStartInfo $program[0], $program[1] -Property @{ WorkingDirectory = $root; UseShellExecute = $false; CreateNoWindow = $true; RedirectStandardError = $true }
 $null = $tray.Start()
+$script:complaints = $tray.StandardError.ReadToEndAsync()
 $script:h = [IntPtr]::Zero
 Wait-Until { $script:h = [T.Win]::FindWindow([NullString]::Value, 'SafePastaHotkeys'); $script:h -ne [IntPtr]::Zero } 'app started'
 function Send-Hotkey([int]$Id) { $null = [T.Win]::PostMessage($script:h, 0x0312, [IntPtr]$Id, [IntPtr]::Zero) }
@@ -116,6 +127,11 @@ Push-Undo
 Wait-Until { ([Drawing.Bitmap]$clip::GetImage()).GetPixel(150, 40).GetBrightness() -gt 0.9 } 'Undo brings the original screenshot back'
 for ($x = 0; $x -lt 700; $x += 3) { for ($y = 62; $y -lt 118; $y += 3) { if ($i.GetPixel($x, $y).ToArgb() -ne $b.GetPixel($x, $y).ToArgb()) { throw "changed a harmless line at $x,$y" } } }
 Write-Log 'ok harmless line is untouched'
+$second = [Diagnostics.Process]::Start((New-Object Diagnostics.ProcessStartInfo $program[0], $program[1] -Property @{ WorkingDirectory = $root; UseShellExecute = $false; CreateNoWindow = $true }))
+if (-not $second.WaitForExit(25000)) { $second.Kill(); throw 'a second start did not close by itself' }
+if ($second.ExitCode -ne 0) { throw "a second start failed with code $($second.ExitCode)" }
+if ($tray.HasExited) { throw 'a second start closed the first app' }
+Write-Log 'ok a second start says so and closes'
 $tray.Kill()
 Wait-Until { [T.Win]::FindWindow([NullString]::Value, 'SafePastaHotkeys') -eq [IntPtr]::Zero } 'helper closes when the app is killed'
 exit 0

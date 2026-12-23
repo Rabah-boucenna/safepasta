@@ -68,7 +68,10 @@ function host(args, options, onLine) {
   const state = { vault: new Vault() };
   const child = spawn('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', helper(), ...args], { windowsHide: true });
   let errors = '';
-  child.stderr.setEncoding('utf8').on('data', (d) => { errors += d; });
+  child.stderr.setEncoding('utf8').on('data', (d) => {
+    errors += d;
+    if (args.includes('tray')) process.stderr.write(d); // a failed key press, for whoever runs it in a terminal
+  });
   child.stdin.on('error', () => {}); // the exit handler reports it
   createInterface({ input: child.stdout }).on('line', (line) => {
     const reply = answer(line, state, options);
