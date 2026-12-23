@@ -27,7 +27,17 @@ With a command-line AI, put SafePasta on both sides:
 cat error.log | safepasta cloak | your-ai | safepasta restore
 ```
 
-SafePasta can't stop an AI agent that opens your files by itself. Give it a safe copy instead: `safepasta cloak config.yml > safe.yml`.
+### AI coding agents
+
+Claude Code, Codex, Cursor and other agents open files by themselves. The [SafePasta skill](skills/safepasta/SKILL.md) teaches them to hide secrets first, work with the placeholders, and put the real values back without looking at them. Install the command line version below, then:
+
+```
+npx skills add Rabah-boucenna/safepasta
+```
+
+That installer is a separate project and needs Node.js 22.20 or newer. You can also copy the folder `skills/safepasta` into your agent's skills folder, for example `~/.claude/skills` for Claude Code.
+
+**A skill is an instruction, not a lock.** An agent can still open a file directly. For files it must never see, block them in the agent's own settings too, or give it a safe copy: `safepasta cloak config.yml --out safe.yml`.
 
 ## Install
 
@@ -87,7 +97,7 @@ Screenshots are deliberately overcautious: **if SafePasta can't read something t
 
 ```
 cat error.log | safepasta cloak > safe.log
-safepasta restore answer.md
+safepasta restore answer.md --out real.md   # never shows the real values
 safepasta check config.yml      # exit code 1 if something sensitive is found
 safepasta image shot.png safe.png
 ```

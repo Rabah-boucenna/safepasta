@@ -7,7 +7,7 @@ Sending secrets and personal data to an AI service by accident when you paste te
 ## What it does not protect against
 
 - **Secrets it does not recognise.** It misses things. Always read the text before you send it.
-- **AI agents that open your files by themselves.** Give them a safe copy instead.
+- **AI agents that open your files by themselves.** The [agent skill](skills/safepasta/SKILL.md) asks them to hide secrets first, but an agent can ignore it. Block files it must never see in the agent's own settings, or give it a safe copy.
 - **Other programs running under your account.** They can read your clipboard and use the same system keyring as you.
 
 ## Promises you can check

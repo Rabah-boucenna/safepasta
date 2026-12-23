@@ -219,9 +219,12 @@ How do I fix it?</pre></div>
         <input id="slide" type="range" min="0" max="100" value="28" aria-label="Compare before and after"></div></div>
     <div class="way"><div><h3>VS Code</h3><p>Copy a selection, a whole file or terminal output without its secrets, then paste the answer back with the real values in place.</p></div>
       <dl class="keys"><dt><kbd>Ctrl+Alt+Shift+M</kbd></dt><dd>Copy for AI</dd><dt><kbd>Ctrl+Alt+Shift+U</kbd></dt><dd>Paste the answer with real values</dd></dl></div>
-    <div class="way"><div><h3>Terminal and scripts</h3><p>Put it on both sides of any command-line AI, including models on your own machine. An AI agent that opens your files by itself still sees them, so give it the safe copy.</p></div>
+    <div class="way"><div><h3>AI coding agents</h3><p>Claude Code, Codex and Cursor open files by themselves. This skill teaches them to hide secrets first and restore them without looking. It's an instruction, not a lock, so also block files an agent must never see.</p></div>
+      <pre class="cmd"><i># after installing the command below</i>
+npx skills add Rabah-boucenna/safepasta</pre></div>
+    <div class="way"><div><h3>Terminal and scripts</h3><p>Put it on both sides of any command-line AI, including models on your own machine.</p></div>
       <pre class="cmd"><i># make a safe copy of a file</i>
-safepasta cloak error.log &gt; safe.log
+safepasta cloak error.log --out safe.log
 
 <i># or wrap a command-line AI</i>
 cat error.log | safepasta cloak | your-ai | safepasta restore</pre></div>
