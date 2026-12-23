@@ -1,0 +1,44 @@
+{
+  "name": "safepasta",
+  "version": "0.1.0",
+  "description": "Paste anything into AI safely. Hides secrets and personal data in text and screenshots, then puts the real values back in the answer. 100% offline.",
+  "type": "module",
+  "bin": {
+    "safepasta": "bin/safepasta.js"
+  },
+  "exports": "./src/engine.js",
+  "files": [
+    "bin",
+    "src",
+    "desktop"
+  ],
+  "scripts": {
+    "test": "node --test --test-timeout=60000",
+    "bench": "node bench/accuracy.js",
+    "build:web": "node docs/build.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "privacy",
+    "secrets",
+    "pii",
+    "redact",
+    "anonymize",
+    "clipboard",
+    "screenshot",
+    "chatgpt",
+    "claude",
+    "llm",
+    "security",
+    "offline"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Rabah-boucenna/safepasta.git"
+  },
+  "homepage": "https://rabah-boucenna.github.io/safepasta/",
+  "bugs": "https://github.com/Rabah-boucenna/safepasta/issues",
+  "license": "MIT"
+}
