@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- connect-src 'none': the browser itself blocks this page from sending anything. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>SafePasta: paste anything into AI safely</title>
+<meta name="description" content="Hides passwords, keys and personal data before you paste into AI, then puts them back in the answer. Runs in your browser, sends nothing.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23f2b632'/><path d='M3 12h26v8H3z'/></svg>">
+<style>
+:root {
+  --blue: #1d3a8a; --blue-deep: #142a66; --wheat: #f2b632; --tomato: #c8321f;
+  --page: #eef2fb; --panel: #fff; --ink: #14192b; --soft: #505a78; --line: #c5cee6; --bar: #0b0d14; --bar-ink: #fff;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --page: #0e1430; --panel: #161e42; --ink: #e9edfb; --soft: #a9b4d8; --line: #33407a; --bar: #000; --bar-ink: var(--wheat); --blue: #1b3480; --tomato: #d8432f; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 "Segoe UI", system-ui, sans-serif; }
+header { background: var(--blue); color: #fff; padding: 40px 20px 88px; }
+.wrap { max-width: 1080px; margin: 0 auto; }
+h1, h2 { font-family: Rockwell, "Rockwell Nova", "Roboto Slab", "DejaVu Serif", Georgia, serif; line-height: 1.1; text-wrap: balance; margin: 0; }
+.brand { font-weight: 600; margin: 0 0 28px; }
+h1 { font-size: clamp(2rem, 5.4vw, 3.6rem); max-width: 17ch; }
+h1 s { text-decoration: none; background: var(--bar); color: transparent; border-radius: 3px; user-select: none; }
+header p { max-width: 56ch; margin: 18px 0 0; font-size: 1.1rem; }
+main { padding: 0 20px 64px; margin-top: -52px; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 22px; margin-bottom: 20px; }
+h2 { font-size: 1.3rem; margin-bottom: 14px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.pair > * { min-width: 0; display: flex; flex-direction: column; }
+label, .label { font-weight: 600; font-size: .92rem; margin-bottom: 6px; }
+textarea, output, input { font: 14px/1.65 Consolas, "Cascadia Mono", Menlo, monospace; color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: 6px; padding: 12px; width: 100%; }
+textarea, output { height: 268px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; resize: vertical; }
+output { display: block; }
+.short textarea, .short output { height: 150px; }
+mark { background: var(--bar); color: var(--bar-ink); border-radius: 3px; padding: 1px 5px; }
+mark.back { background: var(--wheat); color: #14192b; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; min-height: 42px; }
+button { font: 600 .95rem/1 "Segoe UI", system-ui, sans-serif; background: var(--tomato); color: #fff; border: 0; border-radius: 6px; padding: 13px 18px; cursor: pointer; }
+button:hover { filter: brightness(1.1); }
+button.plain { background: none; color: var(--ink); border: 1px solid var(--line); }
+:focus-visible { outline: 3px solid var(--wheat); outline-offset: 2px; }
+.status, .note { color: var(--soft); font-size: .92rem; margin: 0; }
+.words { margin-top: 16px; max-width: 520px; }
+.words label { display: block; }
+code { font-family: Consolas, "Cascadia Mono", Menlo, monospace; background: var(--page); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; }
+@media (max-width: 760px) { .pair { grid-template-columns: 1fr; } textarea, output { height: 210px; } section { padding: 16px; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <p class="brand">🍝 SafePasta</p>
+  <h1>Paste into AI without your <s aria-label="secrets">secrets</s></h1>
+  <p>It swaps passwords, keys and personal data for placeholders, then puts the real values back in the answer. This page can't send anything anywhere, and it works offline.</p>
+</div></header>
+<main><div class="wrap">
+  <section>
+    <h2>1. Hide</h2>
+    <div class="pair">
+      <div><label for="in">Your text</label><textarea id="in" spellcheck="false"></textarea>
+        <div class="row"><button class="plain" id="clear">Clear</button></div></div>
+      <div><span class="label" id="outl">Safe to paste</span><output id="out" for="in words" aria-labelledby="outl" tabindex="0"></output>
+        <div class="row"><button id="copy">Copy safe text</button><p class="status" id="status" role="status"></p></div></div>
+    </div>
+    <div class="words"><label for="words">Also hide these words, separated by commas</label>
+      <input id="words" placeholder="Names, your company, a project" autocomplete="off"></div>
+  </section>
+  <section class="short">
+    <h2>2. Restore</h2>
+    <div class="pair">
+      <div><label for="ans">The AI's answer</label><textarea id="ans" spellcheck="false"></textarea></div>
+      <div><span class="label" id="resl">With your real values</span><output id="res" for="ans" aria-labelledby="resl" tabindex="0"></output>
+        <div class="row"><button id="copy2">Copy answer</button><p class="status" id="status2" role="status"></p></div></div>
+    </div>
+  </section>
+  <section>
+    <h2>Use it everywhere</h2>
+    <p>On Windows, the app works in every program, and on screenshots too. Press <code>Ctrl+Alt+M</code> to hide and <code>Ctrl+Alt+U</code> to restore.</p>
+    <p class="note">No tool catches everything. Names of people and companies are only hidden if you list them. Read the safe text before you send it.</p>
+  </section>
+</div></main>
+<script>
+// Every rule SafePasta knows. This file is the one to edit when you add a
+// detector for your country, your company or your favourite API.
+//
+// A rule is:
+//   type      placeholder name, e.g. EMAIL -> [EMAIL_1]
+//   re        a global regular expression
+//   group     (optional) capture group holding the sensitive part; default 0
+//   validate  (optional) (value, match, text) => boolean, to reject lookalikes
+//   priority  (optional) wins overlaps; default 50
+//
+// Keep every quantifier bounded or unambiguous: rules run on untrusted text.
+
+
+const B = '(?<![A-Za-z0-9_])'; // not glued to a preceding identifier
+const E = '(?![A-Za-z0-9_-])';
+
+const key = (type, body, extra = {}) => ({
+  type, re: new RegExp(`${B}(?:${body})${E}`, 'g'), priority: 90, ...extra,
+});
+
+const secretRules = [
+  {
+    type: 'PRIVATE_KEY',
+    re: /-----BEGIN (?:[A-Z0-9]+ ){0,4}PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ ){0,4}PRIVATE KEY(?: BLOCK)?-----|$(?![\s\S]))/g,
+    priority: 100,
+  },
+  // AI providers
+  key('ANTHROPIC_KEY', 'sk-ant-[A-Za-z0-9_-]{20,}'),
+  key('OPENROUTER_KEY', 'sk-or-(?:v1-)?[A-Za-z0-9]{20,}'),
+  key('OPENAI_KEY', 'sk-(?:proj|svcacct|admin|None)-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}'),
+  key('GOOGLE_KEY', 'AIza[A-Za-z0-9_-]{35}|GOCSPX-[A-Za-z0-9_-]{20,}|ya29\\.[A-Za-z0-9_-]{20,}'),
+  key('HUGGINGFACE_TOKEN', 'hf_[A-Za-z0-9]{30,}'),
+  key('GROQ_KEY', 'gsk_[A-Za-z0-9]{40,}'),
+  key('XAI_KEY', 'xai-[A-Za-z0-9]{40,}'),
+  key('REPLICATE_TOKEN', 'r8_[A-Za-z0-9]{30,}'),
+  // Code hosting and packages
+  key('GITHUB_TOKEN', 'gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,}'),
+  key('GITLAB_TOKEN', 'gl(?:pat|dt|rt|cbt|ptt|ft|soat)-[A-Za-z0-9_.-]{20,}'),
+  key('NPM_TOKEN', 'npm_[A-Za-z0-9]{36}'),
+  key('PYPI_TOKEN', 'pypi-[A-Za-z0-9_-]{50,}'),
+  // Cloud
+  key('AWS_KEY_ID', '(?:AKIA|ASIA|ABIA|ACCA)[A-Z0-9]{16}'),
+  { type: 'AZURE_KEY', re: /(?:AccountKey|SharedAccessKey)=([A-Za-z0-9+/]{40,}={0,2})/g, group: 1, priority: 90 },
+  key('DIGITALOCEAN_TOKEN', 'do[opr]_v1_[a-f0-9]{64}'),
+  key('DATABRICKS_TOKEN', 'dapi[a-f0-9]{32}(?:-\\d)?'),
+  key('SUPABASE_KEY', 'sbp_[a-f0-9]{40}|sb_secret_[A-Za-z0-9_-]{20,}'),
+  key('VAULT_TOKEN', 'hv[sbr]\\.[A-Za-z0-9_-]{24,}'),
+  // Payments and commerce
+  key('STRIPE_KEY', '(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9+/]{24,}'),
+  key('SHOPIFY_TOKEN', 'shp(?:at|ca|pa|ss)_[a-fA-F0-9]{32}'),
+  // Messaging
+  key('SLACK_TOKEN', 'xox[abeprs]-[A-Za-z0-9-]{10,}|xapp-\\d-[A-Za-z0-9-]{20,}'),
+  { type: 'SLACK_WEBHOOK', re: /https:\/\/hooks\.slack\.com\/(?:services|workflows|triggers)\/[A-Za-z0-9/_-]{20,}/g, priority: 90 },
+  { type: 'DISCORD_WEBHOOK', re: /https:\/\/(?:\w+\.)?discord(?:app)?\.com\/api\/webhooks\/\d{15,21}\/[\w-]{50,}/g, priority: 90 },
+  key('DISCORD_TOKEN', '[MNO][A-Za-z0-9_-]{23,27}\\.[A-Za-z0-9_-]{6}\\.[A-Za-z0-9_-]{27,45}'),
+  key('TELEGRAM_TOKEN', '\\d{8,10}:AA[A-Za-z0-9_-]{32,34}'),
+  key('SENDGRID_KEY', 'SG\\.[A-Za-z0-9_-]{16,32}\\.[A-Za-z0-9_-]{32,64}'),
+  key('TWILIO_KEY', 'SK[a-f0-9]{32}'),
+  key('MAILGUN_KEY', 'key-[a-f0-9]{32}'),
+  // Productivity
+  key('NOTION_TOKEN', 'ntn_[A-Za-z0-9]{40,}|secret_[A-Za-z0-9]{43}'),
+  key('LINEAR_KEY', 'lin_(?:api|oauth)_[A-Za-z0-9]{32,}'),
+  // Generic
+  key('JWT', 'eyJ[A-Za-z0-9_-]{8,}\\.eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}', { priority: 85 }),
+  {
+    // postgres://user:PASSWORD@host — the host stays, so the AI can still help.
+    type: 'PASSWORD',
+    re: /[A-Za-z][A-Za-z0-9+.-]{1,20}:\/\/[^\s:/@"'<>]{0,128}:([^\s"'<>]{1,256}?)@(?=[A-Za-z0-9[.-])/g,
+    group: 1,
+    priority: 95,
+    validate: (v) => !/^\d{1,5}[/?#]/.test(v) && !isInert(v),
+  },
+  {
+    type: 'AUTH_TOKEN',
+    re: /\b(?:Bearer|Authorization["']?[ \t]{0,4}[:=][ \t]{0,4}["']?(?:Basic|Token|ApiKey|Digest))[ \t]{1,4}([A-Za-z0-9._~+/=-]{16,})/gi,
+    group: 1,
+    priority: 80,
+    validate: (v) => /\d/.test(v) || /[A-Z].*[a-z]|[a-z].*[A-Z]/.test(v.slice(1)),
+  },
+  {
+    // password = "…", API_KEY: …, "client_secret": "…", --token=…
+    type: 'SECRET',
+    re: /(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]{0,60}?(?:password|passwd|passphrase|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|encryption[_-]?key|signing[_-]?key|auth[_-]?key|account[_-]?key|credentials?|session[_-]?id|jsessionid|phpsessid|connect\.sid|csrf[_-]?token|contraseña|mot de passe|passwort|senha|пароль|密码|كلمة المرور|كلمة السر|الرقم السري)(?:[_-]?(?:key|id|value|hash|base|prod|dev|staging|live|test)){0,2})["'`]?[ \t]{0,8}(?::=|=>|[:=])[ \t]{0,8}(?:"([^"\r\n]{3,512})"|'([^'\r\n]{3,512})'|`([^`\r\n]{3,512})`|([^\s"'`,;<>()[\]{}]{4,512}))/gi,
+    group: [2, 3, 4, 5],
+    priority: 70,
+    label: (m) => (isPasswordLabel(m[1]) ? 'PASSWORD' : 'SECRET'),
+    validate: (v, m) => looksLikeSecret(v, m[1], m[5] !== undefined),
+  },
+  // Passwords on the command line: mysql -pSECRET, curl -u user:SECRET, sshpass -p SECRET
+  { type: 'PASSWORD', re: /\b(?:mysql|mysqldump|mysqladmin|mariadb)\b[^\r\n]{0,200}? -p([^\s"']{3,128})/g, group: 1, priority: 72, validate: (v) => !isInert(v) },
+  { type: 'PASSWORD', re: /\bcurl\b[^\r\n]{0,300}? (?:-u|--user)[ =]["']?[^\s:"']{1,64}:([^\s"']{3,128})/g, group: 1, priority: 72, validate: (v) => !isInert(v) },
+  { type: 'PASSWORD', re: /\bsshpass -p ?["']?([^\s"']{3,128})/g, group: 1, priority: 72, validate: (v) => !isInert(v) },
+  {
+    // "the password is hunter2" — only when it does not look like a normal word.
+    type: 'PASSWORD',
+    re: /\b(?:password|passcode|passphrase|pin(?: code)?|mot de passe|contraseña) (?:is|est|es) ["']?([^\s"',;]{4,64})/gi,
+    group: 1,
+    priority: 71,
+    validate: (v) => /\d/.test(v) && !isInert(v),
+  },
+];
+
+const personalRules = [
+  {
+    type: 'EMAIL',
+    re: /(?<![A-Za-z0-9._%+-])[A-Za-z0-9](?:[A-Za-z0-9._%+-]{0,63})@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,62})\.){1,6}[A-Za-z]{2,24}(?![A-Za-z0-9-])/g,
+    priority: 75,
+    // git@github.com:owner/repo is an address of a server, not of a person;
+    // icon@2x.png is a file name.
+    validate: (v, m, text) => !(/^git@/.test(v) && /[:/]/.test(text[m.index + v.length] || ''))
+      && !/\.(?:png|jpe?g|gif|webp|svg|js|ts|css|json|md)$/i.test(v),
+  },
+  { type: 'CARD', re: /(?<![\w./-])[2-6]\d{3}(?:[ -]?\d{4}){2}[ -]?\d{1,7}(?![\w-]|\.\d)|(?<![\w./-])3[47]\d{2}[ -]?\d{6}[ -]?\d{5}(?![\w-]|\.\d)/g, validate: card, priority: 65 },
+  { type: 'IBAN', re: /(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?(?![A-Za-z0-9])/g, validate: iban, priority: 66 },
+  { type: 'IP', re: /(?<![\d.A-Za-z_-])(?:\d{1,3}\.){3}\d{1,3}(?![\d_-]|\.\d)/g, validate: ipv4, priority: 60 },
+  { type: 'IP', re: /(?<![A-Za-z0-9:.])(?:[A-Fa-f0-9]{0,4}:){2,7}[A-Fa-f0-9]{0,4}(?![A-Za-z0-9:])/g, validate: ipv6, priority: 60 },
+  { type: 'MAC', re: /(?<![A-Fa-f0-9:-])(?:[A-Fa-f0-9]{2}([:-]))(?:[A-Fa-f0-9]{2}\1){4}[A-Fa-f0-9]{2}(?![A-Fa-f0-9:-])/g, priority: 62 },
+  {
+    type: 'PHONE',
+    re: /(?<![\w.+/=#-])(?:\+|00)[1-9]\d{0,2}[ .-]?(?:\(\d{1,4}\)[ .-]?)?\d{1,4}(?:[ .-]?\d{2,4}){1,5}(?![\w-]|\.\d)|(?<![\w.+/=#-])(?:\(\d{3}\) ?|\d{3}[ .-])\d{3}[ .-]\d{4}(?![\w-]|\.\d)|(?<![\w.+/=#-])0\d(?:[ .-]\d{2}){4}(?![\w-]|\.\d)/g,
+    validate: phone,
+    priority: 40,
+  },
+  { type: 'PHONE', re: /\b(?:phone|mobile|cell|tel|telephone|whatsapp|fax|téléphone|telefono|teléfono|telefon|هاتف|جوال)(?: ?(?:number|no\.?|#))?["']?[ \t]{0,4}[:=][ \t]{0,4}["']?(\+?\d[\d ().-]{5,20}\d)/gi, group: 1, validate: phone, priority: 55 },
+  {
+    // C:\Users\NAME, /Users/NAME, /home/NAME — stack traces leak these all day.
+    type: 'USERNAME',
+    re: /(?:[A-Za-z]:(?:\\{1,2}|\/)Users(?:\\{1,2}|\/)|(?<![\w.])\/(?:Users|home)\/)([^\\/\s:*?"'<>|,;)\]]{2,64})/g,
+    group: 1,
+    priority: 58,
+    validate: (v) => !/^(?:public|default|all|shared|runner|runneradmin|user|username|you|name|root|node|app|ubuntu|vscode|linuxbrew|me|your.*|\$.*|%.*|\{.*|\.+)$/i.test(v) && !isInert(v),
+  },
+  // Government IDs. Only formats with a checksum or a distinctive shape.
+  { type: 'SSN', re: /(?<![\w-])(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}(?![\w-])/g, priority: 64 },
+  { type: 'NATIONAL_ID', re: /(?<![\w-])(?:\d{8}|[XYZ]\d{7})-?[A-Z](?![\w-])/g, validate: dni, priority: 63 },
+  { type: 'NATIONAL_ID', re: /(?<![\w.-])\d{3}\.\d{3}\.\d{3}-\d{2}(?![\w-])/g, validate: cpf, priority: 63 },
+  { type: 'NATIONAL_ID', re: /(?<![\w.-])[12] ?\d{2} ?(?:0[1-9]|1[0-2]) ?(?:\d{2}|2[AB]) ?\d{3} ?\d{3} ?\d{2}(?![\w-])/g, validate: nir, priority: 67 },
+  { type: 'NATIONAL_ID', re: /(?<!\w)[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z] ?\d{2} ?\d{2} ?\d{2} ?[A-D](?!\w)/g, priority: 63 },
+  { type: 'NATIONAL_ID', re: /(?<!\w)[A-Z]{6}\d{2}[A-EHLMPRST]\d{2}[A-Z]\d{3}[A-Z](?!\w)/g, priority: 63 },
+];
+
+/** Text that is clearly a stand-in rather than a real value. */
+function isInert(v) {
+  return /^\[?[A-Z][A-Z_]*_\d+\]?$/.test(v)
+    || /^(?:\$\{?[\w.:-]+\}?|\$\(.*|%\w+%|\{\{.*|<.*|\*+|\.{3,}|x{3,}|#+|-+)$/i.test(v)
+    || /^(?:null|none|nil|undefined|true|false|string|str|int|number|boolean|bool|required|optional|any|unknown|changeme|password|passwd|secret|token|pass|pwd|example|redacted|hidden|empty|todo)$/i.test(v);
+}
+
+// Checks that separate real values from lookalikes (checksums, ranges, context).
+
+
+const digits = (s) => s.replace(/\D/g, '');
+
+function luhn(v) {
+  const d = digits(v);
+  if (d.length < 13 || d.length > 19 || /^(\d)\1+$/.test(d)) return false;
+  let sum = 0;
+  for (let i = 0; i < d.length; i++) {
+    let n = +d[d.length - 1 - i];
+    if (i % 2) { n *= 2; if (n > 9) n -= 9; }
+    sum += n;
+  }
+  return sum % 10 === 0;
+}
+
+/** A real issuer range and length, plus the checksum. */
+function card(v) {
+  const d = digits(v);
+  const known = /^(?:4\d{12}(?:\d{3}){0,2}|5[1-5]\d{14}|2(?:22[1-9]|2[3-9]\d|[3-6]\d\d|7[01]\d|720)\d{12}|3[47]\d{13}|3(?:0[0-5]|[68]\d)\d{11}|35\d{14}|6(?:011|5\d\d|4[4-9]\d)\d{12}|62\d{14,17})$/.test(d);
+  return known && luhn(d);
+}
+
+function iban(v) {
+  const s = v.replace(/ /g, '');
+  if (s.length < 15 || s.length > 34) return false;
+  let rem = 0;
+  for (const c of s.slice(4) + s.slice(0, 4)) {
+    const n = parseInt(c, 36);
+    rem = (rem * (n > 9 ? 100 : 10) + n) % 97;
+  }
+  return rem === 1;
+}
+
+function ipv4(v, m, text) {
+  const p = v.split('.');
+  if (p.some((o) => +o > 255 || (o.length > 1 && o[0] === '0'))) return false;
+  // Addresses that identify nobody.
+  if (/^(?:127\.|0\.|255\.|22[4-9]\.|23\d\.)/.test(v)) return false;
+  // "version 4.0.30319.1", "Chrome/120.0.0.0"
+  const before = text.slice(Math.max(0, m.index - 14), m.index);
+  return !/(?:\bv|version["']?[ :=]*["']?|\bver\.? ?|[A-Za-z]\/|OID\w{0,14}["' =:(]{0,5})$/i.test(before);
+}
+
+function ipv6(v) {
+  if (/^::1?$/.test(v) || v.includes(':::') || !/\d/.test(v)) return false;
+  const halves = v.split('::');
+  if (halves.length > 2) return false;
+  const groups = v.split(':').filter(Boolean);
+  if (halves.length === 1) return groups.length === 8 && !/^:|:$/.test(v);
+  // "::" alone is common in code (std::fs), so ask for real address content.
+  return groups.length >= 2 && groups.length <= 7 && groups.some((g) => g.length >= 3);
+}
+
+function phone(v, m, text) {
+  const d = digits(v);
+  if (/^[01]+$/.test(d) || (/^00/.test(d) && d.length < 11)) return false; // binary, serial numbers
+  if (/IS[SB]N[ :]*$/i.test(text.slice(Math.max(0, m.index - 8), m.index))) return false;
+  if (d.length < 8 || d.length > 15 || /^(\d)\1+$/.test(d)) return false;
+  return !/^\d{4}[-.]\d{2}[-.]\d{2}/.test(v); // a date
+}
+
+function dni(v) {
+  const s = v.replace('-', '');
+  const n = s.slice(0, -1).replace(/^[XYZ]/, (c) => 'XYZ'.indexOf(c));
+  return 'TRWAGMYFPDXBNJZSQVHLCKE'[+n % 23] === s.at(-1);
+}
+
+function cpf(v) {
+  const d = digits(v);
+  if (/^(\d)\1+$/.test(d)) return false;
+  const check = (len) => {
+    let sum = 0;
+    for (let i = 0; i < len; i++) sum += +d[i] * (len + 1 - i);
+    return ((sum * 10) % 11) % 10;
+  };
+  return check(9) === +d[9] && check(10) === +d[10];
+}
+
+function nir(v) {
+  const s = v.replace(/ /g, '').replace('2A', '19').replace('2B', '18');
+  return 97 - Number(BigInt(s.slice(0, 13)) % 97n) === +s.slice(13);
+}
+
+/** Password labels get the benefit of the doubt: "password: 123456" counts. */
+const isPasswordLabel = (name) => /pass(?!port)|pwd|contrase|senha|пароль|密码|كلمة|الرقم السري/i.test(name);
+
+/** Is the right-hand side of `password = …` an actual secret, or just code? */
+function looksLikeSecret(v, name, bare) {
+  const s = v.trim();
+  if (s.length < 3 || isInert(s)) return false;
+  if (/^(?:your|my|the|insert|enter|put|replace|add)[-_ ].*(?:key|token|secret|password|here)/i.test(s)) return false;
+  if (/^(?:https?|file):\/\//i.test(s)) return false; // token URLs; credentials in URLs have their own rule
+  if (/[{}]|\$\(|\$\{/.test(s) && /\$\{|\{\{|\$\(/.test(s)) return false; // templates
+  if (/(?:^|[_.-])(?:id|type|name|url|uri|path|file|length|count|limit|expiry|expires)$/i.test(name) && !/key[_-]?id$/i.test(name)) return false;
+  const isPassword = isPasswordLabel(name);
+  if (bare) {
+    if (/^(?:process|os|env|config|settings|self|this|args|req|request|options|opts|import|await|new|function|return|Deno|Bun|std|System|ctx|props|params|state|data|user)[.?:]/i.test(s)) return false;
+    if (/^[A-Za-z_$][\w$]*(?:(?:\.|::|->)[A-Za-z_$][\w$]*)+$/.test(s) && (!/\d/.test(s) || (!isPassword && /[.:>][A-Za-z_]+$/.test(s)))) return false; // a.b.c
+    if (/^(?:\/|\.\.?\/|~\/|[A-Z]:\\)/.test(s)) return false; // a path
+    if (/^\d+$/.test(s) && !isPassword) return false; // max_tokens: 4096
+    if (/^[A-Za-z_]+[.!?…]?$/.test(s)) return isPassword ? s.length >= 6 && /[a-z][A-Z]/.test(s) : false; // a plain word or identifier
+  } else {
+    if (/\s/.test(s) && !isPassword) return false; // a sentence, a label
+    if (isPassword && s.split(/\s+/).length > 6) return false;
+    if (!isPassword && /^[A-Za-z]+(?:[-_ .:/][A-Za-z]+)*$/.test(s) && s.length < 24) return false;
+  }
+  return isPassword || s.length >= 8;
+}
+
+// The engine: detect -> cloak -> restore. No dependencies, no network, no Node
+// APIs, so the same file runs in the CLI, the tray app and the web page.
+
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Turn user settings ({ words, patterns }) into rules. */
+function customRules({ words = [], patterns = [] } = {}) {
+  const rules = words.filter((w) => typeof w === 'string' && w.trim()).map((w) => ({
+    type: 'PRIVATE',
+    re: new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRe(w.trim())}(?![\\p{L}\\p{N}_])`, 'giu'),
+    priority: 110,
+  }));
+  for (const p of patterns) {
+    if (!/^[A-Z][A-Z_]{0,30}$/.test(p.type || '')) {
+      throw new Error(`Pattern type must be CAPITALS_LIKE_THIS, got: ${p.type}`);
+    }
+    const flags = new Set([...(p.flags || ''), 'g']);
+    rules.push({ type: p.type, re: new RegExp(p.regex, [...flags].join('')), priority: 105 });
+  }
+  return rules;
+}
+
+/** Find sensitive values. Returns non-overlapping { type, value, start, end }. */
+function detect(text, { words, patterns, allow = [], only } = {}) {
+  let rules = [...customRules({ words, patterns }), ...secretRules, ...personalRules];
+  if (only === 'secrets') rules = [...customRules({ words, patterns }), ...secretRules];
+  const allowed = new Set(allow);
+  const found = [];
+  for (const rule of rules) {
+    rule.re.lastIndex = 0;
+    for (const m of text.matchAll(rule.re)) {
+      const group = [].concat(rule.group ?? 0).find((g) => m[g] !== undefined);
+      const value = m[group];
+      if (!value || allowed.has(value)) continue;
+      // The sensitive group always sits at the end of the match, before at
+      // most a closing quote or "@", so search from the right.
+      const start = m.index + (group === 0 ? 0 : m[0].lastIndexOf(value));
+      if (rule.validate && !rule.validate(value, m, text)) continue;
+      found.push({
+        type: rule.label ? rule.label(m) : rule.type,
+        value,
+        start,
+        end: start + value.length,
+        priority: rule.priority ?? 50,
+      });
+    }
+  }
+  found.sort((a, b) => b.priority - a.priority || (b.end - b.start) - (a.end - a.start) || a.start - b.start);
+  // A word inside a bigger find ("bob" in bob@x.io) waits: hiding the whole
+  // address hides the word too. It still gets its turn if the address loses.
+  const inside = (a) => a.type === 'PRIVATE'
+    && found.some((b) => b.type !== 'PRIVATE' && b.start <= a.start && b.end >= a.end);
+  const ordered = words?.length ? [...found.filter((f) => !inside(f)), ...found.filter(inside)] : found;
+  const kept = [];
+  const taken = new Uint8Array(text.length);
+  for (const f of ordered) {
+    if (taken[f.start] || taken[f.end - 1] || taken.subarray(f.start, f.end).includes(1)) continue;
+    taken.fill(1, f.start, f.end);
+    kept.push({ type: f.type, value: f.value, start: f.start, end: f.end });
+  }
+  return kept.sort((a, b) => a.start - b.start);
+}
+
+/** Remembers which placeholder stands for which value. */
+class Vault {
+  constructor(entries = []) {
+    this.byToken = new Map();
+    this.byValue = new Map();
+    this.counters = new Map();
+    for (const [token, value] of entries) this.#add(token, value);
+  }
+
+  #add(token, value) {
+    const [, type, n] = token.match(/^([A-Z][A-Z_]*)_(\d+)$/);
+    this.byToken.set(token, value);
+    this.byValue.set(`${type}\0${value}`, token);
+    this.counters.set(type, Math.max(this.counters.get(type) || 0, +n));
+  }
+
+  /** Same value -> same placeholder, so the AI can still follow who is who. */
+  tokenFor(type, value, text = '') {
+    const known = this.byValue.get(`${type}\0${value}`);
+    if (known) return known;
+    let n = (this.counters.get(type) || 0) + 1;
+    // Never reuse a name the user's own text already contains.
+    while (text.includes(`${type}_${n}`)) n++;
+    const token = `${type}_${n}`;
+    this.#add(token, value);
+    return token;
+  }
+
+  get size() { return this.byToken.size; }
+  toJSON() { return [...this.byToken]; }
+}
+
+/** Replace sensitive values with placeholders. */
+function cloak(text, vault = new Vault(), options = {}) {
+  const findings = detect(text, options);
+  let out = '';
+  let at = 0;
+  for (const f of findings) {
+    f.token = vault.tokenFor(f.type, f.value, text);
+    out += `${text.slice(at, f.start)}[${f.token}]`;
+    at = f.end;
+  }
+  return { text: out + text.slice(at), findings, vault };
+}
+
+/**
+ * Put real values back. Tolerates what chat models do to placeholders:
+ * [email_1], EMAIL_1, \[EMAIL\_1\], <EMAIL_1>, **[EMAIL_1]**.
+ */
+function restore(text, vault) {
+  const spans = []; // where the real values ended up, for highlighting
+  let grown = 0;
+  const lookup = (raw) => vault.byToken.get(raw.replace(/\\/g, '').toUpperCase());
+  const out = text.replace(
+    /\\\[([A-Za-z][A-Za-z_\\]{0,40}_\d{1,6})\\\]|\[([A-Za-z][A-Za-z_\\]{0,40}_\d{1,6})\]|<([A-Z][A-Z_]{0,40}_\d{1,6})>|(?<![A-Za-z0-9_$[])([A-Z][A-Z_]{0,40}_\d{1,6})(?![A-Za-z0-9_\]])/g,
+    (whole, a, b, c, d, at) => {
+      const value = lookup(a || b || c || d);
+      if (value === undefined) return whole;
+      spans.push({ start: at + grown, end: at + grown + value.length });
+      grown += value.length - whole.length;
+      return value;
+    },
+  );
+  return { text: out, count: spans.length, spans };
+}
+
+const LABELS = {
+  IP: ['IP address', 'IP addresses'], MAC: ['MAC address', 'MAC addresses'], IBAN: ['IBAN', 'IBANs'],
+  CARD: ['card number', 'card numbers'], SSN: ['SSN', 'SSNs'], JWT: ['JWT', 'JWTs'],
+  NATIONAL_ID: ['national ID', 'national IDs'], PRIVATE: ['word from your list', 'words from your list'],
+};
+function labelFor(type, n) {
+  if (LABELS[type]) return LABELS[type][n === 1 ? 0 : 1];
+  const word = type.toLowerCase().replaceAll('_', ' ');
+  return n === 1 ? word : `${word}s`;
+}
+
+/** "2 emails, 1 API key" style summary, never containing the values. */
+function summarize(findings) {
+  const counts = new Map();
+  for (const f of findings) counts.set(f.type, (counts.get(f.type) || 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])
+    .map(([t, n]) => `${n} ${labelFor(t, n)}`).join(', ');
+}
+
+/**
+ * Decide which words of a recognised screenshot to cover.
+ * lines: [{ words: [{ text, x, y, w, h, unread }] }] -> the words to paint over.
+ * unread marks text that could not be read; it is always covered.
+ *
+ * Text recognition misreads characters and splits long keys, so this is
+ * deliberately greedier than detect(): an extra black bar costs nothing.
+ */
+function wordsToCover(lines, options = {}) {
+  const hits = [];
+  for (const { words } of lines) {
+    const starts = [];
+    let text = '';
+    for (const w of words) {
+      if (text) text += ' ';
+      starts.push(text.length);
+      text += w.text;
+    }
+    const cover = new Map();
+    const mark = (start, end, type) => words.forEach((w, i) => {
+      if (starts[i] < end && starts[i] + w.text.length > start && !cover.has(i)) cover.set(i, type);
+    });
+    for (const f of detect(text, options)) mark(f.start, f.end, f.type);
+    const loose = [
+      // Known key prefixes, up to the end of the line: OCR splits long keys.
+      [/(?:\bsk[-_ ]{1,2}(?:ant|proj|or|live|test|svcacct|admin)\b|\bgh[pousr] ?_|\bgithub_pat|\bAKIA|\bASIA|\bAIza|\bxox[abprs]\b|\bglpat|\bhf_|\bnpm_|\beyJ|\bBearer |-----BEGIN).*/g, 'SECRET'],
+      // The value after password/token/key labels.
+      [/(?:pass ?word|passwd|passphrase|passwort|mot de passe|contrase.a|senha|pwd|secret|token|api[ _-]?key|access[ _-]?key|e-?mail)["' ]{0,3}[:=] ?(\S.*)/gi, 'SECRET', 1],
+      [/(?:pass ?word|passwd|passwort|mot de passe|contrase.a|senha|pwd)\W{1,4}((?=.{0,40}\d).*)/gi, 'SECRET', 1],
+      // Everything between :// and @ in a URL.
+      [/:\/\/.*@ ?\S*/g, 'PASSWORD'],
+      // Digit groups: cards, phones, account numbers.
+      [/(?:\b[A-Z]{2}\d{2} ?)?\+?\(?\d(?:[ ().-]{0,2}[\dOolI]){8,}[A-Z0-9 ]*(?:[\wØ]{1,2}(?!\S))?/g, 'NUMBER'],
+      [/\b[A-Z]{2} ?\d{2}(?: ?[A-Z0-9]{2,4}){3,}/g, 'IBAN'],
+      // IPv6, MAC and IP addresses with misread characters.
+      [/[0-9A-FOolI]{1,4}(?: ?[:.] ?:? ?[0-9A-FOolI]{1,4}){3,}/gi, 'IP'],
+      [/(?:Users|home) ?[\\/] ?(\S+)/g, 'USERNAME', 1],
+      // OCR drops dots and adds spaces around @.
+      [/\S+ ?@ ?(?!\d+(?:\.\d+)+\b|\dx\b)\S+(?: ?\. ?[A-Za-z]{2,10}\b)?/g, 'EMAIL'],
+      // Long random-looking strings.
+      [/(?=[^\s]*\d)(?=[^\s]*[A-Za-z])[A-Za-z0-9_+/=-]{16,}/g, 'SECRET'],
+    ];
+    for (const [re, type, group = 0] of loose) {
+      for (const m of text.matchAll(re)) {
+        const start = m.index + (group ? m[0].lastIndexOf(m[group]) : 0);
+        mark(start, m.index + m[0].length, type);
+      }
+    }
+    // Recognition also splits words where there is no space. Cover the rest of
+    // the word too: a real space is wider than about half a character.
+    const legible = words.filter((w) => !w.unread);
+    const chars = legible.reduce((n, w) => n + w.text.length, 0);
+    const space = chars ? 0.6 * (legible.reduce((n, w) => n + w.w, 0) / chars) : 0;
+    words.forEach((w, i) => { if (w.unread) cover.set(i, 'UNREAD'); });
+    const glued = (a, b) => b.x - (a.x + a.w) < space;
+    for (let i = 1; i < words.length; i++) {
+      if (cover.has(i - 1) && !cover.has(i) && glued(words[i - 1], words[i])) cover.set(i, cover.get(i - 1));
+    }
+    for (let i = words.length - 2; i >= 0; i--) {
+      if (cover.has(i + 1) && !cover.has(i) && glued(words[i], words[i + 1])) cover.set(i, cover.get(i + 1));
+    }
+    for (const [i, type] of [...cover].sort((a, b) => a[0] - b[0])) hits.push({ ...words[i], type });
+  }
+  return hits;
+}
+
+/** Put words back on the lines they are drawn on; recognition often splits one. */
+function toRows(lines) {
+  const rows = [];
+  for (const words of lines.map((l) => l.words).filter((w) => w.length)) {
+    const top = Math.min(...words.map((w) => w.y));
+    const bottom = Math.max(...words.map((w) => w.y + w.h));
+    const row = rows.find((r) => Math.min(r.bottom, bottom) - Math.max(r.top, top) > 0.5 * Math.min(r.bottom - r.top, bottom - top));
+    if (row) {
+      row.words.push(...words);
+      row.top = Math.min(row.top, top);
+      row.bottom = Math.max(row.bottom, bottom);
+    } else rows.push({ words: [...words], top, bottom });
+  }
+  for (const r of rows) r.words.sort((a, b) => a.x - b.x);
+  return rows;
+}
+
+/** Merge overlapping and neighbouring bars, so gaps do not reveal the format. */
+function toBars(boxes) {
+  const bars = [];
+  for (const box of [...boxes].sort((p, q) => p.x - q.x)) {
+    let bar = { x: box.x, y: box.y, w: box.w, h: box.h };
+    for (let i = 0; i < bars.length; i++) {
+      const o = bars[i];
+      const shared = Math.min(o.y + o.h, bar.y + bar.h) - Math.max(o.y, bar.y);
+      const gap = Math.max(o.x, bar.x) - Math.min(o.x + o.w, bar.x + bar.w);
+      if (shared < 0.5 * Math.min(o.h, bar.h) || gap > 1.2 * Math.max(o.h, bar.h)) continue;
+      const x = Math.min(o.x, bar.x);
+      const y = Math.min(o.y, bar.y);
+      bar = { x, y, w: Math.max(o.x + o.w, bar.x + bar.w) - x, h: Math.max(o.y + o.h, bar.y + bar.h) - y };
+      bars.splice(i, 1);
+      i = -1; // the bigger bar may now reach others
+    }
+    bars.push(bar);
+  }
+  return bars;
+}
+
+const $ = (id) => document.getElementById(id);
+$('in').value = `Hi, login fails for sara.k@acme.io (+213 555 12 34 56).
+
+DATABASE_URL=postgres://admin:S3cr3tPw@10.20.30.40/shop
+password: hunter2
+
+Error at C:\\Users\\sara.k\\shop\\login.js:42
+Can you write her a reply and fix the config?`;
+$('ans').value = `Hi! I've written to [EMAIL_1]. In [IP_1], replace [PASSWORD_2] with a stronger password, then restart.`;
+let vault, safe = '', answer = '';
+
+// Shows text with some parts highlighted; never uses innerHTML on user text.
+function show(node, parts) {
+  node.replaceChildren(...parts.map(([text, cls]) => {
+    if (cls === undefined) return document.createTextNode(text);
+    const m = document.createElement('mark');
+    m.className = cls;
+    m.textContent = text;
+    return m;
+  }));
+}
+function update() {
+  const text = $('in').value;
+  vault = new Vault();
+  const r = cloak(text, vault, { words: $('words').value.split(',') });
+  safe = r.text;
+  const parts = [];
+  let at = 0;
+  for (const f of r.findings) {
+    parts.push([text.slice(at, f.start)], [`[${f.token}]`, '']);
+    at = f.end;
+  }
+  show($('out'), [...parts, [text.slice(at)]]);
+  $('status').textContent = r.findings.length ? `Hidden: ${summarize(r.findings)}` : text ? 'Nothing sensitive found' : '';
+  updateAnswer();
+}
+function updateAnswer() {
+  const text = $('ans').value;
+  const r = restore(text, vault);
+  answer = r.text;
+  const parts = [];
+  let at = 0;
+  for (const s of r.spans) {
+    parts.push([answer.slice(at, s.start)], [answer.slice(s.start, s.end), 'back']);
+    at = s.end;
+  }
+  show($('res'), [...parts, [answer.slice(at)]]);
+  $('status2').textContent = r.count ? `Restored ${r.count} value${r.count > 1 ? 's' : ''}` : text ? 'No known placeholders in this answer' : '';
+}
+async function copy(text, status) {
+  try {
+    await navigator.clipboard.writeText(text);
+    $(status).textContent = 'Copied';
+  } catch {
+    $(status).textContent = "Your browser blocked copying. Select the text and press Ctrl+C.";
+  }
+}
+$('in').addEventListener('input', update);
+$('words').addEventListener('input', update);
+$('ans').addEventListener('input', updateAnswer);
+$('clear').addEventListener('click', () => { $('in').value = $('ans').value = ''; update(); $('in').focus(); });
+$('copy').addEventListener('click', () => copy(safe, 'status'));
+$('copy2').addEventListener('click', () => copy(answer, 'status2'));
+update();
+</script>
+</body>
+</html>
