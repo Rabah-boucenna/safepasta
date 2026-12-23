@@ -33,7 +33,7 @@ SafePasta can't stop an AI agent that opens your files by itself. Give it a safe
 
 **Windows app:** download [SafePasta.exe](https://github.com/Rabah-boucenna/safepasta/releases/latest/download/SafePasta.exe) and open it. There's nothing to install. It isn't code-signed yet, so Windows may warn you the first time. You can compare it with the [checksums](https://github.com/Rabah-boucenna/safepasta/releases/latest/download/SHA256SUMS.txt), or use the command line version below.
 
-**VS Code:** download [safepasta-vscode.vsix](https://github.com/Rabah-boucenna/safepasta/releases/latest/download/safepasta-vscode.vsix), then run **Extensions: Install from VSIX...** in VS Code. Press `Ctrl+Alt+Shift+M` to copy safely and `Ctrl+Alt+Shift+U` to paste an answer with the real values. [More about the extension](extension/README.md)
+**VS Code:** install [SafePasta from the Marketplace](https://marketplace.visualstudio.com/items?itemName=rabah-boucenna.safepasta), or search for "SafePasta" in the Extensions view. For other editors based on VS Code, there is a [.vsix file](https://github.com/Rabah-boucenna/safepasta/releases/latest/download/safepasta-vscode.vsix). Press `Ctrl+Alt+Shift+M` to copy safely and `Ctrl+Alt+Shift+U` to paste an answer with the real values. [More about the extension](extension/README.md)
 
 **Command line, on Windows, macOS and Linux:** you need [Node.js](https://nodejs.org) 20.12 or newer and Git.
 
