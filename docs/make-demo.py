@@ -6,23 +6,23 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp()
 ENV = {**os.environ, "SAFEPASTA_HOME": TMP}
 W, H = 960, 560
-BLUE, WHEAT, INK, PANEL, BAR = "#1d3a8a", "#f2b632", "#14192b", "#ffffff", "#0b0d14"
+RED, WHEAT, INK, PANEL, BAR = "#d42a1a", "#ffc533", "#2b0d12", "#ffffff", "#2b0d12"
 F = r"C:\Windows\Fonts\\"
 mono = ImageFont.truetype(F + "consola.ttf", 21)
-bold = ImageFont.truetype(F + "seguisb.ttf", 38)
+bold = ImageFont.truetype(F + "seguibl.ttf", 40)
 
 def tool(*args, text=None):
     r = subprocess.run(["node", os.path.join(ROOT, "bin", "safepasta.js"), *args], input=text and text.encode(), capture_output=True, env=ENV, check=True)
     return r.stdout.decode()
 
 def base(title):
-    im = Image.new("RGB", (W, H), BLUE)
+    im = Image.new("RGB", (W, H), RED)
     d = ImageDraw.Draw(im)
-    d.text((40, 26), title, font=bold, fill="white")
-    d.rounded_rectangle((40, 98, W - 40, H - 36), 12, fill=PANEL)
+    d.text((40, 24), title, font=bold, fill="white")
+    d.rounded_rectangle((40, 98, W - 40, H - 36), 20, fill=PANEL)
     return im, d
 
-def scene(title, text, marks=(), bg=BAR, fg="white"):
+def scene(title, text, marks=(), bg=BAR, fg=WHEAT):
     im, d = base(title)
     y = 124
     for line in text.split("\n"):
@@ -31,7 +31,7 @@ def scene(title, text, marks=(), bg=BAR, fg="white"):
         for p in parts:
             w = d.textlength(p, font=mono)
             if p in marks:
-                d.rounded_rectangle((x - 1, y - 3, x + w + 1, y + 26), 4, fill=bg)
+                d.rounded_rectangle((x - 2, y - 4, x + w + 2, y + 27), 7, fill=bg)
             d.text((x, y), p, font=mono, fill=fg if p in marks else INK)
             x += w
         y += 37
@@ -53,28 +53,41 @@ then restart the shop."""
 real = tool("restore", text=answer)
 tokens = sorted(set(re.findall(r"\[[A-Z_]+_\d+\]", safe)))
 
-shot = Image.new("RGB", (860, 390), "#1e1e1e")
+shot = Image.new("RGB", (900, 430), "#1e1e1e")
 d = ImageDraw.Draw(shot)
+big = ImageFont.truetype(F + "consola.ttf", 24)
 for i, line in enumerate(["$ cat .env", "OPENAI_API_KEY=sk-proj-abcDEF1234567890abcdefGHIJKL", "ADMIN_EMAIL=sara.k@acme.io", "PASSWORD=Tr0ub4dor-99", "PORT=3000", "$ npm start", "Server is running"]):
-    d.text((24, 22 + i * 50), line, font=mono, fill="#d4d4d4")
-before, after = os.path.join(TMP, "a.png"), os.path.join(TMP, "b.png")
-shot.save(before)
+    d.text((32, 32 + i * 54), line, font=big, fill="#d4d4d4")
+before, after = (os.path.join(ROOT, "docs", f"shot-{x}.png") for x in ("before", "after"))
+shot.save(before, optimize=True)
 tool("image", before, after)
+subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", os.path.join(ROOT, "docs", "draw-cards.ps1"), TMP], check=True)
+
+def with_card(im, name):
+    """The app's own card, in the corner where it appears."""
+    card = Image.open(os.path.join(TMP, name + ".png")).convert("RGB")
+    card = card.resize((380, round(card.height * 380 / card.width)), Image.Resampling.LANCZOS)
+    x, y = W - 380 - 22, H - card.height - 18
+    mask = Image.new("L", card.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, card.width - 1, card.height - 1), 10, fill=255)
+    ImageDraw.Draw(im).rounded_rectangle((x - 4, y - 4, x + 384, y + card.height + 4), 14, fill="#ffffff")
+    im.paste(card, (x, y), mask)
+    return im
 
 def picture(title, path):
     im, _ = base(title)
-    im.paste(Image.open(path).convert("RGB"), (50, 116))
+    im.paste(Image.open(path).convert("RGB").resize((860, 411)), (50, 106))
     return im
 
 frames = [
     (scene("Copy anything", raw), 2600),
-    (scene("Ctrl+Alt+M hides your secrets", safe, tokens), 3400),
+    (with_card(scene("Press a key: secrets hidden", safe, tokens), "hidden"), 3600),
     (scene("Paste it into any AI", answer, tokens), 3000),
-    (scene("Ctrl+Alt+U puts the real values back", real, ["sara.k@acme.io", "10.20.30.40", "hunter2"], WHEAT, INK), 3400),
+    (with_card(scene("Press a key: real values back", real, ["sara.k@acme.io", "10.20.30.40", "hunter2"], WHEAT, INK), "restored"), 3600),
     (picture("Screenshots too", before), 2200),
-    (picture("Screenshots too", after), 3600),
+    (picture("Covered", after), 3600),
 ]
-images = [f.quantize(64, dither=Image.Dither.NONE) for f, _ in frames]
+images = [f.quantize(96, dither=Image.Dither.NONE) for f, _ in frames]
 images[0].save(os.path.join(ROOT, "docs", "demo.gif"), save_all=True, append_images=images[1:], duration=[t for _, t in frames], loop=0, optimize=True)
 sheet = Image.new("RGB", (W * 2, H * 3))
 for i, (f, _) in enumerate(frames):
