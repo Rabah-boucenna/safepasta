@@ -4,7 +4,7 @@
 
 **[Try it in your browser](https://rabah-boucenna.github.io/safepasta/)**, nothing to install.
 
-![Demo: an error report is hidden, the AI answers with placeholders, the real values come back, and a screenshot gets black bars](docs/demo.gif)
+![Demo: a config file is copied, its secrets become placeholders, an AI answers using them, and the real values come back](docs/demo.gif)
 
 - **Works with every AI.** It works on your clipboard, so ChatGPT, Claude, Gemini and the rest are all the same to it.
 - **Screenshots too.** It reads the picture on your PC and paints solid black bars over secrets. Not blur, which can sometimes be undone.
@@ -31,11 +31,15 @@ SafePasta can't stop an AI agent that opens your files by itself. Give it a safe
 
 ## Install
 
-You need [Node.js](https://nodejs.org) 20 or newer and Git.
+**Windows app:** download [SafePasta.exe](https://github.com/Rabah-boucenna/safepasta/releases/latest/download/SafePasta.exe) and open it. There's nothing to install. It isn't code-signed yet, so Windows may warn you the first time. You can compare it with the [checksums](https://github.com/Rabah-boucenna/safepasta/releases/latest/download/SHA256SUMS.txt), or use the command line version below.
+
+**VS Code:** download [safepasta-vscode.vsix](https://github.com/Rabah-boucenna/safepasta/releases/latest/download/safepasta-vscode.vsix), then run **Extensions: Install from VSIX...** in VS Code. Press `Ctrl+Alt+Shift+M` to copy safely and `Ctrl+Alt+Shift+U` to paste an answer with the real values. [More about the extension](extension/README.md)
+
+**Command line, on Windows, macOS and Linux:** you need [Node.js](https://nodejs.org) 20.12 or newer and Git.
 
 ```
 npm install -g github:Rabah-boucenna/safepasta
-safepasta start
+safepasta start      # Windows: the same tray app
 ```
 
 | | Windows | macOS, Linux |
@@ -92,9 +96,11 @@ safepasta image shot.png safe.png
 
 ## Where real values are kept
 
-- **Tray app:** in memory only, until you quit it.
-- **Commands:** in `~/.safepasta/vault.json`, unencrypted and limited to your user account where the system supports it. They expire 24 hours after you last hid something.
+- **Windows app and VS Code:** in memory only, until you quit.
 - **Web page:** in the open tab only. The browser itself blocks the page from making requests.
+- **Commands:** in `~/.safepasta/vault.json`, encrypted with AES-256-GCM. The key is kept by your system: protected by your Windows account, in the macOS Keychain or in the Linux keyring. On a system without a keyring, such as a server, the key is in a file that only your user can read. Values expire 24 hours after you last hid something, and `safepasta forget` deletes them and the key at once.
+
+A program that already runs as you can read what you can read, and that includes your clipboard. [SECURITY.md](SECURITY.md) explains what SafePasta protects against, and how to report a problem.
 
 ## Contributing
 
