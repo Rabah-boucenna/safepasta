@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- Nothing new in the extension. The version number follows the SafePasta commands.
+
 ## 0.3.2
 
 - A demo and clearer instructions on the extension's page. Nothing else changed.

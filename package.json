@@ -1,6 +1,6 @@
 {
   "name": "safepasta",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Paste anything into AI safely. Hides secrets and personal data in text and screenshots, then puts the real values back in the answer. 100% offline.",
   "type": "module",
   "bin": {
@@ -10,7 +10,8 @@
   "files": [
     "bin",
     "src",
-    "desktop"
+    "desktop",
+    "skills"
   ],
   "scripts": {
     "test": "node --test --test-timeout=150000",
@@ -34,7 +35,8 @@
     "claude",
     "llm",
     "security",
-    "offline"
+    "offline",
+    "agent-skill"
   ],
   "repository": {
     "type": "git",
