@@ -18,6 +18,7 @@
   --round: ui-rounded, "Arial Rounded MT Bold", "Nunito", "Segoe UI Black", "Segoe UI", system-ui, sans-serif;
 }
 * { box-sizing: border-box; min-width: 0; }
+html { overflow-x: clip; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--tomato); color: var(--text); font: 17px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; overflow-x: clip; }
 .band { padding-inline: max(16px, 5vw, calc((100vw - 1240px) / 2)); }
 h1, h2, h3 { font-family: var(--round); font-weight: 900; line-height: 1.05; margin: 0; text-wrap: balance; letter-spacing: -.01em; }
@@ -49,7 +50,7 @@ textarea { outline: 0; }
 .foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-top: 1px solid var(--rule); padding-top: 14px; margin-top: 12px; min-height: 59px; }
 .foot p { margin: 0; color: var(--quiet); font-size: .95rem; flex: 1 1 150px; }
 .chip { background: var(--chip); color: var(--chip-ink); border-radius: 7px; padding: 2px 7px; cursor: pointer; animation: pop .25s ease-out; }
-.chip:hover { text-decoration: line-through; }
+@media (hover: hover) { .chip:hover { text-decoration: line-through; } }
 .real { background: var(--pasta); color: var(--ink); border-radius: 7px; padding: 2px 6px; }
 @keyframes pop { from { scale: .6; } }
 button, .go { font: 700 1rem/1 "Segoe UI", system-ui, sans-serif; min-height: 44px; border: 0; border-radius: 12px; padding: 0 18px; cursor: pointer; background: var(--pasta); color: var(--ink); display: inline-flex; align-items: center; text-decoration: none; }
@@ -88,11 +89,27 @@ footer a { min-height: 44px; display: inline-flex; align-items: center; }
 @media (max-width: 820px) {
   .sheets, .split { grid-template-columns: minmax(0, 1fr); }
   .cols { grid-template-columns: minmax(0, 1fr); }
-  textarea, .out { height: 236px; }
+  /* Grow with the text: no scrolling inside scrolling. 16px stops iPhones zooming in. */
+  textarea, .out, .answer textarea, .answer .out { font-size: 16px; height: auto; min-height: 108px; }
+  textarea, .answer textarea { field-sizing: content; }
+  .out { overflow: visible; }
 }
 @media (max-width: 620px) {
   .top { overflow: hidden; }
   nav { justify-content: space-between; }
+  .bar { gap: 6px; }
+  .bar span { flex-basis: 100%; }
+  .bar button { padding: 0 12px; font-size: .95rem; }
+  .sheet { padding: 16px; }
+  .foot button { flex: 1 0 auto; justify-content: center; }
+  .foot .list { flex-basis: 100%; }
+  .foot .list:empty { display: none; }
+  .foot .list button { flex: none; }
+  .foot p { flex-basis: 100%; }
+  .compare img { aspect-ratio: 1.3; object-fit: cover; object-position: left top; }
+  .cmd { flex-wrap: wrap; padding: 16px; }
+  .cmd code { flex-basis: 100%; }
+  .cmd button { width: 100%; justify-content: center; }
   .hero { grid-template-columns: minmax(0, 1fr); align-items: start; padding: 14px 0 236px; }
   #plate { width: 460px; right: auto; left: 50%; top: auto; bottom: -210px; translate: -50% 0; }
 }
@@ -303,11 +320,13 @@ function update() {
   tags($('words'), words, 'Stop hiding', (w) => { words = words.filter((x) => x !== w); });
   tags($('shown'), allow, 'Hide again:', (w) => { allow = allow.filter((x) => x !== w); });
   $('tip').hidden = words.length > 0;
+  grow();
   serve(new Set(r.findings.map((f) => f.token)).size);
   updateAnswer();
 }
 function updateAnswer() {
   const text = $('ans').value;
+  grow();
   const r = restore(text, vault);
   answer = r.text;
   const parts = [];
@@ -329,6 +348,13 @@ async function copy(text, button) {
   }
   setTimeout(() => { button.textContent = label; }, 1800);
 }
+const grow = CSS.supports('field-sizing', 'content') ? () => {} : () => {
+  for (const box of [$('in'), $('ans')]) {
+    box.style.height = '';
+    if (matchMedia('(max-width: 820px)').matches) box.style.height = `${box.scrollHeight}px`;
+  }
+};
+addEventListener('resize', grow);
 const remember = () => { kept = vault.toJSON(); };
 
 for (const name in SAMPLES) {
