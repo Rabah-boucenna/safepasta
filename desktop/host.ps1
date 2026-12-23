@@ -258,6 +258,8 @@ public class SafePastaCard : Form {
 }
 public class SafePastaKeys : NativeWindow {
   [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
+  public static bool Running() { return FindWindow(null, "SafePastaHotkeys") != IntPtr.Zero; }
   public event Action<int> Pressed;
   public SafePastaKeys() { CreateHandle(new CreateParams { Caption = "SafePastaHotkeys" }); }
   // 1 = Alt, 2 = Ctrl, 0x4000 = do not repeat while held
@@ -273,6 +275,14 @@ $bmp = New-Object Drawing.Bitmap 32, 32
 $g = [Drawing.Graphics]::FromImage($bmp)
 $g.FillEllipse([Drawing.Brushes]::Gold, 1, 1, 30, 30); $g.FillRectangle([Drawing.Brushes]::Black, 3, 12, 26, 8); $g.Dispose()
 $icon.Icon = [Drawing.Icon]::FromHandle($bmp.GetHicon())
+# One tray app is enough. A second start only says so, then leaves.
+if ([SafePastaKeys]::Running()) {
+  $icon.Visible = $true
+  Show-Card 'SafePasta is already running' 'Look for the yellow plate next to the clock.'
+  $bye = New-Object Windows.Forms.Timer; $bye.Interval = 4000
+  $bye.add_Tick({ [Windows.Forms.Application]::Exit() }); $bye.Start()
+  [Windows.Forms.Application]::Run(); $icon.Visible = $false; exit 0
+}
 $keys = New-Object SafePastaKeys
 # Another program may own a key already; take the next free one.
 function Register-Key([int]$Id, [string]$Wanted, [string]$Others) {
