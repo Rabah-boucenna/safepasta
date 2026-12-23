@@ -1,6 +1,6 @@
 # End-to-end test of the tray app. It runs inside its own window station, which
 # has its own clipboard, so the clipboard of whoever runs the tests is untouched.
-param([switch]$Inside, [string]$Log)
+param([switch]$Inside, [string]$Log, [string]$App)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 function Write-Log($s) { if ($Inside) { Add-Content -Path $Log -Value $s -Encoding UTF8 } else { Write-Host $s } }
@@ -38,12 +38,13 @@ public static class Station {
 }
 '@
   $Log = [IO.Path]::GetTempFileName()
-  $code = [Station]::Run("powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Inside -Log `"$Log`"", $root, 50000)
+  $extra = if ($App) { '-App "' + (Resolve-Path $App) + '"' } else { '' }
+  $code = [Station]::Run("powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Inside -Log `"$Log`" $extra", $root, 50000)
   Get-Content $Log -Encoding UTF8; Remove-Item $Log
   exit $code
 }
 
-trap { Write-Log "FAIL $_ $($_.InvocationInfo.PositionMessage)"; if ($app -and -not $app.HasExited) { $app.Kill() }; exit 1 }
+trap { Write-Log "FAIL $_ $($_.InvocationInfo.PositionMessage)"; if ($tray -and -not $tray.HasExited) { $tray.Kill() }; exit 1 }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace T -Name Win -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
@@ -71,9 +72,11 @@ if ($clip::GetText() -cne $sample) { throw 'safepasta back did not restore the c
 Remove-Item -Recurse $env:SAFEPASTA_HOME
 Write-Log 'ok the plain commands hide and restore the clipboard'
 
-$app = New-Object Diagnostics.Process
-$app.StartInfo = New-Object Diagnostics.ProcessStartInfo 'node', 'bin/safepasta.js start' -Property @{ WorkingDirectory = $root; UseShellExecute = $false; CreateNoWindow = $true }
-$null = $app.Start()
+# With -App, test SafePasta.exe the way a double-click starts it.
+$program = if ($App) { $App, '' } else { 'node', 'bin/safepasta.js start' }
+$tray = New-Object Diagnostics.Process
+$tray.StartInfo = New-Object Diagnostics.ProcessStartInfo $program[0], $program[1] -Property @{ WorkingDirectory = $root; UseShellExecute = $false; CreateNoWindow = $true }
+$null = $tray.Start()
 $script:h = [IntPtr]::Zero
 Wait-Until { $script:h = [T.Win]::FindWindow([NullString]::Value, 'SafePastaHotkeys'); $script:h -ne [IntPtr]::Zero } 'app started'
 function Send-Hotkey([int]$Id) { $null = [T.Win]::PostMessage($script:h, 0x0312, [IntPtr]$Id, [IntPtr]::Zero) }
@@ -113,6 +116,6 @@ Push-Undo
 Wait-Until { ([Drawing.Bitmap]$clip::GetImage()).GetPixel(150, 40).GetBrightness() -gt 0.9 } 'Undo brings the original screenshot back'
 for ($x = 0; $x -lt 700; $x += 3) { for ($y = 62; $y -lt 118; $y += 3) { if ($i.GetPixel($x, $y).ToArgb() -ne $b.GetPixel($x, $y).ToArgb()) { throw "changed a harmless line at $x,$y" } } }
 Write-Log 'ok harmless line is untouched'
-$app.Kill()
+$tray.Kill()
 Wait-Until { [T.Win]::FindWindow([NullString]::Value, 'SafePastaHotkeys') -eq [IntPtr]::Zero } 'helper closes when the app is killed'
 exit 0

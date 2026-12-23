@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 const BIN = fileURLToPath(new URL('../bin/safepasta.js', import.meta.url));
 const home = mkdtempSync(join(tmpdir(), 'safepasta-test-'));
 const run = (args, input = '') => spawnSync(process.execPath, [BIN, ...args], { input, encoding: 'utf8', env: { ...process.env, SAFEPASTA_HOME: home } });
+test.after(() => run(['forget']));
 test.after(() => rmSync(home, { recursive: true, force: true }));
 
 test('cloak, then restore in a separate run', () => {
@@ -44,6 +45,40 @@ test('remembered values expire after a day and can be forgotten', () => {
   run(['cloak'], 'a@b.co');
   run(['forget']);
   assert.ok(!existsSync(file));
+});
+
+test('remembered values are encrypted, and tampering is noticed', () => {
+  const file = join(home, 'vault.json');
+  run(['cloak'], 'zoe@secret.io password: hunter2');
+  const raw = readFileSync(file, 'utf8');
+  const data = JSON.parse(raw);
+  assert.ok(!/zoe|hunter2/.test(raw + Buffer.from(data.data, 'base64')));
+  console.log(`key kept in: ${data.key}`);
+  if (process.platform === 'win32') assert.equal(data.key, 'dpapi');
+  // Pretending the file is newer than it is must not work.
+  writeFileSync(file, JSON.stringify({ ...data, savedAt: data.savedAt + 1 }));
+  const r = run(['restore'], '[EMAIL_1]');
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /Cannot unlock/);
+  // Once forgotten, even a copy of the old file is useless.
+  run(['forget']);
+  writeFileSync(file, raw);
+  assert.equal(run(['restore'], '[EMAIL_1]').status, 2);
+  run(['forget']);
+});
+
+test('a file from an older version is read once and then encrypted', () => {
+  const file = join(home, 'vault.json');
+  writeFileSync(file, JSON.stringify({ savedAt: Date.now(), entries: [['EMAIL_1', 'old@file.io']] }));
+  assert.equal(run(['restore'], '[EMAIL_1]').stdout, 'old@file.io');
+  assert.ok(!readFileSync(file, 'utf8').includes('old@file.io'));
+  assert.equal(run(['restore'], '[EMAIL_1]').stdout, 'old@file.io');
+  run(['forget']);
+});
+
+test('version matches the package', () => {
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(run(['--version']).stdout.trim(), version);
 });
 
 test('check reports lines and types, never values', () => {
