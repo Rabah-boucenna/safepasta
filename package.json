@@ -1,6 +1,6 @@
 {
   "name": "safepasta",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Paste anything into AI safely. Hides secrets and personal data in text and screenshots, then puts the real values back in the answer. 100% offline.",
   "type": "module",
   "bin": {

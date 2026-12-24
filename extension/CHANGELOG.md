@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- Hides phone numbers, usernames and access keys after an Arabic label, such as `هاتف`, `اسم المستخدم` or `مفتاح الوصول`. Thanks to [@shiwng](https://github.com/shiwng).
+
 ## 0.4.0
 
 - Nothing new in the extension. The version number follows the SafePasta commands.

@@ -84,7 +84,7 @@ We wrote these samples ourselves and tuned the rules on them, so expect real tex
 
 | | Hidden | Harmless text left alone |
 |---|---|---|
-| Text (`npm run bench`) | 71 of 71 | 41 of 41 tricky lookalikes |
+| Text (`npm run bench`) | 75 of 75 | 45 of 45 tricky lookalikes |
 | Screenshots (`python bench/screenshots.py`) | 277 of 284 | 63 of 64 ordinary lines, 60 of 164 tricky lookalikes |
 
 The screenshot test draws the samples in four styles and checks the pixels. In the 7 misses, only a public prefix such as `ghp_` stayed visible.

@@ -2,7 +2,7 @@
   "name": "safepasta",
   "displayName": "SafePasta: hide secrets from AI",
   "description": "Copy code, logs and config for ChatGPT, Claude or any AI without your keys, passwords and personal data. Restores the real values in the answer. Offline.",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "publisher": "rabah-boucenna",
   "license": "MIT",
   "icon": "icon.png",
