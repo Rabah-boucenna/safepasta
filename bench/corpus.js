@@ -42,6 +42,10 @@ export const mustHide = [
   ['mysql short flag', 'mysql -u root -phunter2 shop', 'hunter2'],
   ['password in a sentence', 'the wifi password is hunter2-guest', 'hunter2-guest'],
   ['French password label', 'Mot de passe : Soleil2024!', 'Soleil2024!'],
+  ['Arabic username label', 'اسم المستخدم: fixture_account_37', 'fixture_account_37'],
+  ['Arabic access key label', 'مفتاح الوصول: fixture-Z9-unused', 'fixture-Z9-unused'],
+  ['Arabic phone label', 'هاتف: 12341234', '12341234'],
+  ['Arabic mobile label', 'جوال: 12341234', '12341234'],
   ['Arabic password label', 'كلمة المرور: Shams2024!', 'Shams2024!'],
   ['connection string', 'Server=db1;User Id=sa;Password=Qwerty!99;Encrypt=true', 'Qwerty!99'],
   ['curl header', `curl -H "Authorization: Bearer ${keys.hex}" https://api.x.io`, keys.hex],
@@ -73,6 +77,10 @@ export const mustHide = [
 ];
 
 export const mustKeep = [
+  'اسم المستخدم يظهر في القائمة',
+  'مفتاح الوصول إلى الباب',
+  'الهاتف: معلومات الجهاز',
+  'الاسم المستخدم في المثال',
   'const password = process.env.DB_PASSWORD;', 'password: string;', 'token = getToken()', 'max_tokens: 4096',
   'if (!apiKey) throw new Error("API key is required");', 'API_KEY=${API_KEY}', 'api_key: <your-api-key>',
   'commit 9fceb02d0ae598e95dc970b74767f19372d61af8', 'uuid 550e8400-e29b-41d4-a716-446655440000',
