@@ -384,6 +384,14 @@ const personalRules = [
     priority: 63,
   },
   {
+    // Moroccan CIN as entered at https://client.oxlivraison.com/register.php
+    // Require a label because product codes use the same letters and digits.
+    type: 'NATIONAL_ID',
+    re: /(?<![\p{L}\p{N}_.-])(?:CIN|CNIE|رقم[ \t]{1,4}البطاقة[ \t]{1,4}الوطنية)(?:["']?[ \t]{0,4}[:=][ \t]{0,8}|[ \t]{1,8})["']?([A-Z]{1,2}\d{5,6})(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}])/giu,
+    group: 1,
+    priority: 63,
+  },
+  {
     // C:\Users\NAME, /Users/NAME, /home/NAME — stack traces leak these all day.
     type: 'USERNAME',
     re: /(?:[A-Za-z]:(?:\\{1,2}|\/)Users(?:\\{1,2}|\/)|(?<![\w.])\/(?:Users|home)\/)([^\\/\s:*?"'<>|,;)\]]{2,64})/g,
