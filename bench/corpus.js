@@ -68,6 +68,9 @@ export const mustHide = [
   ['Spanish DNI', 'DNI 12345678Z', '12345678Z'],
   ['Algerian NIN', 'NIN: 998877665544332211', '998877665544332211'],
   ['Algerian NIN in Arabic', 'رقم التعريف الوطني: 112233445566778899', '112233445566778899'],
+  ['Moroccan CIN', 'CIN Z98765', 'Z98765'],
+  ['Moroccan CNIE', '{"cnie": "ZX654321"}', 'ZX654321'],
+  ['Moroccan CIN in Arabic', 'رقم البطاقة الوطنية: QX543210', 'QX543210'],
   ['Brazilian CPF', 'CPF 529.982.247-25', '529.982.247-25'],
   ['private IPv4', 'connect to 10.20.30.40:22', '10.20.30.40'],
   ['IPv6', 'from 2001:db8:85a3::8a2e:370:7334 port 22', '2001:db8:85a3::8a2e:370:7334'],
@@ -77,6 +80,7 @@ export const mustHide = [
 ];
 
 export const mustKeep = [
+  'Product ZX654321', 'SKU-CIN: Z98765', 'CNIE: ZX654321-B', 'CIN: ZX65432100',
   'اسم المستخدم يظهر في القائمة',
   'مفتاح الوصول إلى الباب',
   'الهاتف: معلومات الجهاز',
