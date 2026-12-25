@@ -1,5 +1,7 @@
 # 🍝 SafePasta
 
+**English** · [العربية](README.ar.md)
+
 **Paste anything into AI safely.** SafePasta hides secrets and personal data in text *and screenshots* before you paste, then puts the real values back in the answer.
 
 **[Try it in your browser](https://rabah-boucenna.github.io/safepasta/)**, nothing to install.
