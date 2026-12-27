@@ -127,14 +127,15 @@ export const personalRules = [
   { type: 'PHONE', re: /\b(?:phone|mobile|cell|tel|telephone|whatsapp|fax|téléphone|telefono|teléfono|telefon)(?: ?(?:number|no\.?|#))?["']?[ \t]{0,4}[:=][ \t]{0,4}["']?(\+?\d[\d ().-]{5,20}\d)/gi, group: 1, validate: phone, priority: 55 },
   { type: 'PHONE', re: /(?<![\p{L}\p{N}_])(?:رقم[ \t]{1,4})?(?:هاتف|جوال|الهاتف|الجوال)[ \t]{0,4}[:=][ \t]{0,4}["']?(\+?\d[\d ().-]{5,20}\d)/gu, group: 1, validate: phone, priority: 55 },
   { type: 'USERNAME', re: /(?<![\p{L}\p{N}_])(?:اسم[ \t]{1,4}المستخدم|اسم[ \t]{1,4}الدخول)[ \t]{0,4}[:=][ \t]{0,4}["']?([\p{L}\p{N}_][\p{L}\p{N}_.@-]{1,63})(?![\p{L}\p{N}_.@-])/gu, group: 1, validate: (v) => !isInert(v), priority: 58 },
-  {
     // Arabic labels for everyday identifiers. The label is required, so ordinary
-  // sentences mentioning an account or an ID stay untouched.
+    // sentences mentioning an account or an ID stay untouched.
   { type: 'BANK_ACCOUNT', re: /(?<![\p{L}\p{N}_])(?:رقم[ \t]{1,4})?(?:الحساب[ \t]{1,4}البنكي|الحساب[ \t]{1,4}المصرفي|حساب[ \t]{1,4}بنكي|حساب[ \t]{1,4}مصرفي|رقم[ \t]{1,4}الحساب)[ \t]{0,4}[:=][ \t]{0,4}["']?(\d(?:[ -]?\d){7,29})(?!\d)/gu, group: 1, priority: 63 },
   { type: 'NATIONAL_ID', re: /(?<![\p{L}\p{N}_])(?:الرقم[ \t]{1,4}القومي|رقم[ \t]{1,4}الهوية|الهوية[ \t]{1,4}الوطنية|رقم[ \t]{1,4}بطاقة[ \t]{1,4}الهوية)[ \t]{0,4}[:=][ \t]{0,4}["']?(\d(?:[ -]?\d){9,17})(?!\d)/gu, group: 1, priority: 63 },
   { type: 'PASSPORT', re: /(?<![\p{L}\p{N}_])(?:رقم[ \t]{1,4})?(?:جواز[ \t]{1,4}السفر|الجواز)[ \t]{0,4}[:=][ \t]{0,4}["']?([A-Za-z0-9]{6,12})(?![A-Za-z0-9])/gu, group: 1, validate: (v) => /\d/.test(v) && !isInert(v), priority: 63 },
   { type: 'SECRET', re: /(?<![\p{L}\p{N}_])(?:رمز[ \t]{1,4}التحقق|كود[ \t]{1,4}التحقق|رمز[ \t]{1,4}التأكيد)[ \t]{0,4}[:=][ \t]{0,4}["']?(\d{4,8})(?!\d)/gu, group: 1, priority: 63 },
-  // Algerian NIN: 18 digits next to a label (décret exécutif 10-210, via fr.wikipedia
+  {
+    {
+    // Algerian NIN: 18 digits next to a label (décret exécutif 10-210, via fr.wikipedia
     // "Numéro d'identification national (Algérie)"). No public checksum is documented,
     // so require the label rather than hiding any 18-digit number.
     type: 'NATIONAL_ID',
