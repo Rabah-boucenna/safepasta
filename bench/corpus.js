@@ -47,6 +47,11 @@ export const mustHide = [
   ['Arabic phone label', 'هاتف: 12341234', '12341234'],
   ['Arabic mobile label', 'جوال: 12341234', '12341234'],
   ['Arabic password label', 'كلمة المرور: Shams2024!', 'Shams2024!'],
+  ['Arabic bank account label', 'رقم الحساب البنكي: 1234567890123456', '1234567890123456'],
+  ['Arabic national ID label', 'الرقم القومي: 29901011234567', '29901011234567'],
+  ['Arabic passport label', 'رقم جواز السفر: A12345678', 'A12345678'],
+  ['Arabic verification code label', 'رمز التحقق: 483920', '483920'],
+  ['Arabic password label without article', 'كلمة مرور: Shams2024!', 'Shams2024!'],
   ['connection string', 'Server=db1;User Id=sa;Password=Qwerty!99;Encrypt=true', 'Qwerty!99'],
   ['curl header', `curl -H "Authorization: Bearer ${keys.hex}" https://api.x.io`, keys.hex],
   ['curl basic auth', 'curl -u admin:Tr0ub4dor https://api.x.io', 'Tr0ub4dor'],
@@ -78,6 +83,7 @@ export const mustHide = [
 
 export const mustKeep = [
   'اسم المستخدم يظهر في القائمة',
+  'رقم الحساب يظهر في كشف الحساب', 'الهوية الوطنية موضوع الدرس', 'جواز السفر في الحقيبة', 'رمز التحقق يصلك برسالة نصية',
   'مفتاح الوصول إلى الباب',
   'الهاتف: معلومات الجهاز',
   'الاسم المستخدم في المثال',
